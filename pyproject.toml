@@ -1,0 +1,22 @@
+[project]
+name = "tiny-llm-history"
+version = "0.1.0"
+description = "From GPT-2 to Agentic LLMs: A Controlled History of Open-Source LLM Architecture (2019-2026)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "torch>=2.5.0",
+    "tokenizers>=0.20.0",
+    "datasets>=3.0.0",
+    "numpy>=1.26.0",
+    "matplotlib>=3.9.0",
+    "tqdm>=4.66.0",
+    "pyyaml>=6.0.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["models", "data", "sft_agent", "eval"]
