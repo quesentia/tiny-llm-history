@@ -204,7 +204,7 @@ def append_experiment_ledger(runs_root: Path, summary: dict) -> None:
             summary["preset"],
             f"{ps['active_non_emb_params'] / 1e6:.2f}",
             f"{ps['total_non_emb_params'] / 1e6:.2f}",
-            str(ps["kv_bytes_per_token_bf16"]),
+            f"{ps['kv_bytes_per_token_bf16']:.0f}",
             f"{summary['tokens_seen'] / 1e6:.2f}",
             f"{summary['best_val_bpb']:.4f}",
             f"{summary.get('final_val_narrative_bpb', float('nan')):.4f}",
@@ -242,6 +242,7 @@ def main() -> None:
     parser.add_argument("--eval-batches", type=int, default=32)
     parser.add_argument("--sample-prompt", type=str, default="Once upon a time, a curious")
     parser.add_argument("--no-load-balance", action="store_true", help="Ablation: disable MoE bias load balancing")
+    parser.add_argument("--no-engram", action="store_true", help="Ablation: disable Mini-Engram memory in Era 4")
     parser.add_argument("--no-ledger", action="store_true", help="Do not append run to runs/experiments.tsv")
     args = parser.parse_args()
 
@@ -262,6 +263,7 @@ def main() -> None:
         args.preset,
         vocab_size=vocab_size,
         use_load_balancing=not args.no_load_balance,
+        use_engram=not args.no_engram,
     )
     model = build_model(args.model, config).to(device)
     param_summary = model.param_summary()
@@ -283,9 +285,16 @@ def main() -> None:
         f"all={param_summary['total_params'] / 1e6:.2f}M"
     )
     print(
-        f"KV cache (BF16)   : {param_summary['kv_bytes_per_token_bf16']:,} bytes/token "
-        f"(FP4 est: {param_summary['kv_bytes_per_token_fp4_est']:,} B/tok)"
+        f"KV cache (BF16)   : {param_summary['kv_bytes_per_token_bf16']:,.0f} bytes/token "
+        f"(FP4 est: {param_summary['kv_bytes_per_token_fp4_est']:,.0f} B/tok)"
     )
+    if "encoder_active_params" in param_summary:
+        print(
+            f"CED + Engram      : enc={param_summary['encoder_active_params'] / 1e6:.2f}M / "
+            f"dec={param_summary['decoder_active_params'] / 1e6:.2f}M | "
+            f"engram_tables={param_summary['engram_table_params'] / 1e6:.2f}M | "
+            f"asymp_kv={param_summary['kv_bytes_per_token_bf16_asymp']:,} B/tok"
+        )
     print(
         f"Schedule          : {max_steps:,} steps x {tokens_per_step:,} tok/step = "
         f"{max_steps * tokens_per_step / 1e6:.2f}M tokens (warmup={warmup_steps})"
@@ -402,9 +411,11 @@ def main() -> None:
                 mf.write(json.dumps(record) + "\n")
                 mf.flush()
                 val_str = f" | val_bpb={record['val_bpb']:.4f}" if "val_bpb" in record else ""
-                aux_str = (
-                    f" | moe_cv={record['moe_load_cv']:.3f}" if "moe_load_cv" in record else ""
-                )
+                aux_str = ""
+                if "moe_load_cv" in record:
+                    aux_str += f" | moe_cv={record['moe_load_cv']:.3f}"
+                if "engram_gate_mean" in record:
+                    aux_str += f" | eng_g={record['engram_gate_mean']:.3f}"
                 print(
                     f"step {step:>5}/{max_steps} | tok={tokens_seen / 1e6:>5.2f}M | "
                     f"loss={loss_accum:.4f}{val_str} | {tok_per_sec:>6.0f} tok/s | "

@@ -1,12 +1,13 @@
-"""Verification suite for all model eras (AGENTS.md Rule 6).
+"""Verification suite for all 4 model eras (AGENTS.md Rule 6).
 
 Checks:
-  1. Active non-embedding parameter parity across eras (small & large presets)
-  2. Output shapes & analytical vs. measured KV-cache bytes/token
-  3. Causal-mask leakage (both plain forward and prefill with use_cache=True)
-  4. KV-cache equivalence (full forward vs. prefill + 1-tok decode + chunk decode)
-  5. MoE auxiliary-loss-free bias update mechanics
-  6. Short finite-loss overfit test on every registered model
+  1. Active non-embedding parameter parity across all 4 eras (small & large presets)
+     plus Era 4 CED asymmetry (~2x decoder/encoder) and KV-cache scaling curve
+  2. Output shapes & causal-mask leakage (both plain forward and prefill with use_cache=True)
+  3. KV-cache equivalence (full forward vs. prefill + 1-tok decode + chunk decode),
+     explicitly exercising SWA cache eviction (swa_window < seq_len) and Reuse + Engram tail
+  4. MoE auxiliary-loss-free bias update mechanics & Engram gradient flow / toggle
+  5. Short finite-loss overfit test on every registered model
 
 Run with:
     uv run python tests/test_models.py
@@ -21,12 +22,12 @@ from models.common import ModelConfig, get_device
 
 
 def make_tiny_config(**overrides) -> ModelConfig:
-    """Fast miniature config for thorough unit tests."""
+    """Fast miniature config exercising Full, SWA (evicting!), Reuse, MoE, and Engram."""
     cfg = ModelConfig(
         vocab_size=256,
         seq_len=64,
         d_model=64,
-        n_layers=3,
+        n_layers=4,
         n_heads=4,
         n_kv_heads=2,
         gpt2_d_ff=256,
@@ -35,6 +36,13 @@ def make_tiny_config(**overrides) -> ModelConfig:
         n_routed_experts=4,
         moe_top_k=2,
         moe_d_expert=64,
+        flash_enc_top_k=1,
+        flash_dec_top_k=2,
+        flash_enc_d_expert=48,
+        flash_dec_d_expert=80,
+        swa_window=6,  # intentionally smaller than test seq_len=18 to exercise SWA eviction!
+        engram_table_size=257,
+        engram_head_dim=8,
     )
     for k, v in overrides.items():
         setattr(cfg, k, v)
@@ -42,7 +50,7 @@ def make_tiny_config(**overrides) -> ModelConfig:
 
 
 def test_parameter_parity() -> None:
-    print("\n[1] Parameter Parity & KV-Cache Footprint Check")
+    print("\n[1] Parameter Parity, CED Asymmetry & KV-Cache Footprint Check")
     for preset in ("small", "large"):
         cfg = ModelConfig.from_preset(preset)
         summaries = {}
@@ -57,7 +65,7 @@ def test_parameter_parity() -> None:
             print(
                 f"    {name:<15} | active={s['active_non_emb_params'] / 1e6:>6.2f}M ({rel_diff:+5.2f}%) | "
                 f"total_non_emb={s['total_non_emb_params'] / 1e6:>6.2f}M | "
-                f"kv_bf16={s['kv_bytes_per_token_bf16']:>6,} B/tok"
+                f"kv_bf16={s['kv_bytes_per_token_bf16']:>7,.0f} B/tok"
             )
             assert abs(rel_diff) <= 2.0, (
                 f"Preset {preset} model {name} active params diverge by {rel_diff:+.2f}% (>2%)"
@@ -68,16 +76,35 @@ def test_parameter_parity() -> None:
         assert summaries["gpt2"]["kv_bytes_per_token_bf16"] == expected_ratio * summaries["llama"]["kv_bytes_per_token_bf16"]
         assert summaries["llama"]["kv_bytes_per_token_bf16"] == summaries["moe"]["kv_bytes_per_token_bf16"]
 
+        # Verify Era 4 achieves substantial KV reduction vs Era 2/3 AND ~2x CED asymmetry
+        flash_s = summaries["deepseek_flash"]
+        assert flash_s["kv_bytes_per_token_bf16"] < summaries["llama"]["kv_bytes_per_token_bf16"] * 0.5
+        enc_per_layer = flash_s["encoder_active_params"] / (cfg.n_layers // 2)
+        dec_per_layer = flash_s["decoder_active_params"] / (cfg.n_layers - cfg.n_layers // 2)
+        ced_ratio = dec_per_layer / enc_per_layer
+        assert 1.7 <= ced_ratio <= 2.4, f"Expected ~2x CED dec/enc ratio, got {ced_ratio:.2f}x"
+        print(
+            f"    -> Era 4 CED dec/enc ratio: {ced_ratio:.2f}x | "
+            f"KV savings vs GPT-2: {summaries['gpt2']['kv_bytes_per_token_bf16'] / flash_s['kv_bytes_per_token_bf16']:.1f}x "
+            f"(asymp: {summaries['gpt2']['kv_bytes_per_token_bf16'] / flash_s['kv_bytes_per_token_bf16_asymp']:.1f}x)"
+        )
+
+        # Also check Era 4 without Engram stays within ±2% parity
+        no_eng_cfg = ModelConfig.from_preset(preset, use_engram=False)
+        no_eng_s = build_model("deepseek_flash", no_eng_cfg).param_summary()
+        no_eng_diff = (no_eng_s["active_non_emb_params"] - ref_active) / ref_active * 100.0
+        assert abs(no_eng_diff) <= 2.0, f"Era 4 no-engram diverges by {no_eng_diff:+.2f}%"
+        assert no_eng_s["engram_table_params"] == 0
+
 
 def test_shapes_and_causal_leakage() -> None:
-    print("\n[2] Shape & Causal-Mask Leakage Tests")
+    print("\n[2] Shape & Causal-Mask Leakage Tests (incl. Engram, SWA & Reuse)")
     torch.manual_seed(0)
     cfg = make_tiny_config()
     b, t = 2, 16
     x1 = torch.randint(0, cfg.vocab_size, (b, t))
     x2 = x1.clone()
     cutoff = 8
-    # Perturb every token strictly after `cutoff`
     x2[:, cutoff + 1 :] = (x2[:, cutoff + 1 :] + 17) % cfg.vocab_size
 
     for name in MODEL_REGISTRY:
@@ -92,7 +119,6 @@ def test_shapes_and_causal_leakage() -> None:
             max_diff = (logits1[:, : cutoff + 1] - logits2[:, : cutoff + 1]).abs().max().item()
             assert max_diff < 1e-5, f"{name}: causal leakage without cache! max_diff={max_diff}"
 
-            # Also verify causal masking during prefill with use_cache=True
             c_logits1, _, _ = model(x1, use_cache=True)
             c_logits2, _, _ = model(x2, use_cache=True)
             c_diff = (c_logits1[:, : cutoff + 1] - c_logits2[:, : cutoff + 1]).abs().max().item()
@@ -101,9 +127,9 @@ def test_shapes_and_causal_leakage() -> None:
 
 
 def test_kv_cache_equivalence() -> None:
-    print("\n[3] KV-Cache Equivalence & Measured Byte Accounting Tests")
+    print("\n[3] KV-Cache Equivalence & Exact Measured Byte Accounting Tests")
     torch.manual_seed(123)
-    cfg = make_tiny_config()
+    cfg = make_tiny_config()  # swa_window=6 < t=18 -> tests real SWA eviction + Reuse + Engram tail!
     b, t = 2, 18
     x = torch.randint(0, cfg.vocab_size, (b, t))
 
@@ -113,7 +139,7 @@ def test_kv_cache_equivalence() -> None:
         with torch.no_grad():
             full_logits, _, _ = model(x, use_cache=False)
 
-            # Prefill first 10 tokens, decode 4 tokens one-by-one, then 4 tokens as a chunk
+            # Prefill 10 tokens (> swa_window=6), decode 4 tokens one-by-one, then 4 tokens as a chunk
             prefill_logits, _, cache = model(x[:, :10], use_cache=True)
             assert cache is not None
             pieces = [prefill_logits]
@@ -127,41 +153,59 @@ def test_kv_cache_equivalence() -> None:
             max_diff = (full_logits - cached_logits).abs().max().item()
             assert max_diff < 1e-4, f"{name}: KV cache mismatch! max_diff={max_diff}"
 
-            # Measured float32 bytes/token must match analytical formula (bytes_per_elem=4)
+            # Measured float32 bytes/token at seq_len=t must match analytical formula exactly
             measured = cache.measured_bytes_per_token()
-            analytical = float(model.kv_cache_bytes_per_token(bytes_per_elem=4))
-            assert abs(measured - analytical) < 1e-6, (
+            analytical = model.kv_cache_bytes_per_token(bytes_per_elem=4, seq_len=t)
+            assert abs(measured - analytical) < 1e-5, (
                 f"{name}: KV byte accounting mismatch: measured={measured}, analytical={analytical}"
             )
         print(
             f"    {name:<15} | prefill+decode+chunk diff={max_diff:.2e} | "
-            f"kv_fp32={measured:.0f} B/tok (exact match)"
+            f"kv_fp32={measured:.1f} B/tok (exact match)"
         )
 
 
-def test_moe_load_balancing() -> None:
-    print("\n[4] MoE Auxiliary-Loss-Free Load Balancing Check")
+def test_moe_and_engram_mechanics() -> None:
+    print("\n[4] MoE Load Balancing & Mini-Engram Gradient / Toggle Checks")
     torch.manual_seed(0)
     cfg = make_tiny_config(moe_bias_update_speed=0.05)
-    model = build_model("moe", cfg).train()
     x = torch.randint(0, cfg.vocab_size, (4, 32))
+    y = torch.roll(x, shifts=-1, dims=1)
 
-    # Skew router weights heavily toward expert 0 so load is imbalanced initially
-    with torch.no_grad():
-        for blk in model.blocks:
-            blk.moe.router.weight[0].mul_(5.0)
+    for name in ("moe", "deepseek_flash"):
+        model = build_model(name, cfg).train()
+        _, loss, _ = model(x, targets=y)
+        assert loss is not None
+        loss.backward()
 
-    model(x)
-    initial_bias = model.blocks[0].moe.expert_bias.clone()
-    model.update_moe_biases()
-    updated_bias = model.blocks[0].moe.expert_bias.clone()
+        load_before = model.blocks[0].moe.last_load_frac.clone()
+        overloaded = int(load_before.argmax().item())
+        underloaded = int(load_before.argmin().item())
+        initial_bias = model.blocks[0].moe.expert_bias.clone()
+        model.update_moe_biases()
+        updated_bias = model.blocks[0].moe.expert_bias.clone()
 
-    assert not torch.allclose(initial_bias, updated_bias), "expert_bias did not update!"
-    assert abs(float(updated_bias.mean().item())) < 1e-6, "expert_bias should stay zero-centered!"
-    assert updated_bias[0].item() < 0.0, "Overloaded expert 0 should receive a negative bias shift!"
-    aux = model.get_aux_metrics()
-    assert 0.0 <= aux["moe_entropy_norm"] <= 1.0 + 1e-6
-    print(f"    moe bias shift OK | expert0_bias={updated_bias[0].item():+.4f} | aux={aux}")
+        assert not torch.allclose(initial_bias, updated_bias), f"{name}: expert_bias did not update!"
+        assert abs(float(updated_bias.mean().item())) < 1e-6, f"{name}: expert_bias not zero-centered!"
+        assert updated_bias[overloaded].item() < updated_bias[underloaded].item(), (
+            f"{name}: overloaded expert {overloaded} should shift below underloaded expert {underloaded}!"
+        )
+        aux = model.get_aux_metrics()
+        assert 0.0 <= aux["moe_entropy_norm"] <= 1.0 + 1e-6
+
+        if name == "deepseek_flash":
+            assert "engram_gate_mean" in aux
+            engram_blocks = [blk for blk in model.blocks if blk.engram is not None]
+            assert len(engram_blocks) == 2
+            for blk in engram_blocks:
+                assert blk.engram.k_proj.weight.grad is not None and blk.engram.k_proj.weight.grad.abs().sum() > 0
+                assert blk.engram.v_proj.weight.grad is not None and blk.engram.v_proj.weight.grad.abs().sum() > 0
+                for tbl in blk.engram.tables:
+                    assert tbl.weight.grad is not None and tbl.weight.grad.abs().sum() > 0
+        print(
+            f"    {name:<15} | bias shift OK (exp{overloaded}={updated_bias[overloaded].item():+.4f} < "
+            f"exp{underloaded}={updated_bias[underloaded].item():+.4f}) | aux={aux}"
+        )
 
 
 def test_short_overfit() -> None:
@@ -195,13 +239,13 @@ def test_short_overfit() -> None:
 
 
 def main() -> None:
-    print(f"Running tiny-llm-history model verification (default device={get_device()})...")
+    print(f"Running tiny-llm-history 4-era model verification (default device={get_device()})...")
     test_parameter_parity()
     test_shapes_and_causal_leakage()
     test_kv_cache_equivalence()
-    test_moe_load_balancing()
+    test_moe_and_engram_mechanics()
     test_short_overfit()
-    print("\nALL MODEL VERIFICATION TESTS PASSED!")
+    print("\nALL 4-ERA MODEL VERIFICATION TESTS PASSED!")
 
 
 if __name__ == "__main__":

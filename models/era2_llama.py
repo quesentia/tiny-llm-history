@@ -130,9 +130,9 @@ class MiniLlama(BaseLanguageModel):
     def embedding_param_count(self) -> int:
         return self.tok_emb.weight.numel()
 
-    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2) -> int:
+    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2, seq_len: int | None = None) -> float:
         # 2 (K and V) * n_layers * n_kv_heads * head_dim * bytes_per_elem
-        return 2 * self.config.n_layers * self.config.n_kv_heads * self.config.head_dim * bytes_per_elem
+        return float(2 * self.config.n_layers * self.config.n_kv_heads * self.config.head_dim * bytes_per_elem)
 
     def _get_rope(self, past_len: int, seq_len: int, device: torch.device) -> tuple[torch.Tensor, torch.Tensor]:
         end = past_len + seq_len

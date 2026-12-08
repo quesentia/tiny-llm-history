@@ -107,6 +107,15 @@ class ModelConfig:
     moe_d_expert: int = 400
     moe_bias_update_speed: float = 0.01
     use_load_balancing: bool = True
+    # Era 4 MiniDeepSeekFlash hyperparameters (CED + CSA2 + SWA + Mini-Engram)
+    flash_enc_top_k: int = 1
+    flash_dec_top_k: int = 2
+    flash_enc_d_expert: int = 352
+    flash_dec_d_expert: int = 576
+    swa_window: int = 128
+    use_engram: bool = True
+    engram_table_size: int = 16381  # prime table size for clean modular hashing
+    engram_head_dim: int = 32       # 2 bigram + 2 trigram heads -> 128-dim memory vector
     # Shared norms / RoPE / regularization
     rope_theta: float = 10_000.0
     norm_eps: float = 1e-5
@@ -122,7 +131,7 @@ class ModelConfig:
         if preset == "small":
             cfg = cls()
         elif preset == "large":
-            # ~34M active non-embedding params across all eras (for cloud L4/A100)
+            # ~34.7M active non-embedding params across all eras (for cloud L4/A100)
             cfg = cls(
                 seq_len=1024,
                 d_model=512,
@@ -132,6 +141,9 @@ class ModelConfig:
                 gpt2_d_ff=2048,
                 llama_d_ff=1664,
                 moe_d_expert=544,
+                flash_enc_d_expert=464,
+                flash_dec_d_expert=752,
+                swa_window=256,
             )
         else:
             raise ValueError(f"Unknown preset={preset!r}; expected 'small' or 'large'")
@@ -205,26 +217,36 @@ def causal_sdpa(
     v: torch.Tensor,
     past_len: int = 0,
     dropout_p: float = 0.0,
+    window_size: int | None = None,
 ) -> torch.Tensor:
-    """Scaled dot-product attention with exact causal masking for prefill & KV-cache decode.
+    """Scaled dot-product attention with exact causal (+ optional sliding-window) masking.
 
     Args:
         q: (B, H, T_q, D)
-        k: (B, H, T_k, D) where T_k = past_len + T_q
+        k: (B, H, T_k, D) containing the T_k most recent tokens ending at past_len + T_q - 1
         v: (B, H, T_k, D)
-        past_len: number of cached tokens preceding q
+        past_len: total number of tokens preceding q
+        window_size: if set, restrict attention to [q_pos - window_size + 1, q_pos]
     """
     t_q = q.size(2)
     t_k = k.size(2)
-    if past_len == 0 and t_q == t_k:
-        return F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout_p)
-    if t_q == 1:
-        # Single-token decode attends to all cached tokens + itself (no future tokens exist)
+    if window_size is None:
+        if past_len == 0 and t_q == t_k:
+            return F.scaled_dot_product_attention(q, k, v, is_causal=True, dropout_p=dropout_p)
+        if t_q == 1:
+            return F.scaled_dot_product_attention(q, k, v, is_causal=False, dropout_p=dropout_p)
+        q_pos = torch.arange(past_len, past_len + t_q, device=q.device).unsqueeze(1)
+        k_pos = torch.arange(t_k, device=q.device).unsqueeze(0)
+        mask = k_pos <= q_pos
+        return F.scaled_dot_product_attention(q, k, v, attn_mask=mask, dropout_p=dropout_p)
+
+    # Sliding Window Attention (SWA)
+    if t_q == 1 and t_k <= window_size:
         return F.scaled_dot_product_attention(q, k, v, is_causal=False, dropout_p=dropout_p)
-    # Multi-token chunk decode with non-empty KV cache: build explicit lower-triangular mask
+    k_start = past_len + t_q - t_k
     q_pos = torch.arange(past_len, past_len + t_q, device=q.device).unsqueeze(1)
-    k_pos = torch.arange(t_k, device=q.device).unsqueeze(0)
-    mask = k_pos <= q_pos  # (T_q, T_k) bool, True = allowed
+    k_pos = torch.arange(k_start, past_len + t_q, device=q.device).unsqueeze(0)
+    mask = (k_pos <= q_pos) & (k_pos > q_pos - window_size)
     return F.scaled_dot_product_attention(q, k, v, attn_mask=mask, dropout_p=dropout_p)
 
 
@@ -232,14 +254,19 @@ def causal_sdpa(
 # KV-Cache Container & Accounting
 # ---------------------------------------------------------------------------
 class KVCache:
-    """Simple per-layer (K, V) cache supporting both analytical and measured byte accounting."""
+    """Per-layer (K, V) cache supporting Full, SWA (bounded), and Reuse layers + Engram context."""
 
     def __init__(self, n_layers: int) -> None:
         self.n_layers = n_layers
         self.layers: list[tuple[torch.Tensor, torch.Tensor] | None] = [None] * n_layers
+        self.total_seq_len: int = 0
+        self.batch_size: int = 0
+        self.engram_tail: torch.Tensor | None = None  # last 2 token IDs (B, 2) for causal n-grams
 
     @property
     def seq_len(self) -> int:
+        if self.total_seq_len > 0:
+            return self.total_seq_len
         for entry in self.layers:
             if entry is not None:
                 return entry[0].size(2)
@@ -249,6 +276,11 @@ class KVCache:
         entry = self.layers[layer_idx]
         return entry[0].size(2) if entry is not None else 0
 
+    def get(self, layer_idx: int) -> tuple[torch.Tensor, torch.Tensor]:
+        entry = self.layers[layer_idx]
+        assert entry is not None, f"KV cache layer {layer_idx} was not populated before reuse"
+        return entry
+
     def update(self, layer_idx: int, k: torch.Tensor, v: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         prev = self.layers[layer_idx]
         if prev is None:
@@ -257,7 +289,30 @@ class KVCache:
             k_full = torch.cat((prev[0], k), dim=2)
             v_full = torch.cat((prev[1], v), dim=2)
         self.layers[layer_idx] = (k_full, v_full)
+        self.batch_size = k_full.size(0)
         return k_full, v_full
+
+    def update_swa(
+        self, layer_idx: int, k: torch.Tensor, v: torch.Tensor, window_size: int
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Return full window-covering (K, V) for current chunk, while caching only last `window_size`."""
+        prev = self.layers[layer_idx]
+        if prev is None:
+            k_attn, v_attn = k, v
+        else:
+            k_attn = torch.cat((prev[0], k), dim=2)
+            v_attn = torch.cat((prev[1], v), dim=2)
+        if k_attn.size(2) > window_size:
+            k_store = k_attn[:, :, -window_size:, :].contiguous()
+            v_store = v_attn[:, :, -window_size:, :].contiguous()
+        else:
+            k_store, v_store = k_attn, v_attn
+        self.layers[layer_idx] = (k_store, v_store)
+        self.batch_size = k_store.size(0)
+        return k_attn, v_attn
+
+    def advance(self, n_new_tokens: int) -> None:
+        self.total_seq_len += n_new_tokens
 
     def measured_bytes(self) -> int:
         """Exact byte size of all stored KV tensors (counting unique storage only)."""
@@ -274,12 +329,17 @@ class KVCache:
         return total
 
     def measured_bytes_per_token(self) -> float:
-        """Measured bytes per token per batch item."""
-        for entry in self.layers:
-            if entry is not None:
-                b, _, t, _ = entry[0].shape
-                return self.measured_bytes() / max(b * t, 1)
-        return 0.0
+        """Measured KV bytes per token per batch item across the full sequence seen so far."""
+        t = self.seq_len
+        b = self.batch_size
+        if b == 0:
+            for entry in self.layers:
+                if entry is not None:
+                    b = entry[0].size(0)
+                    break
+        if b == 0 or t == 0:
+            return 0.0
+        return self.measured_bytes() / (b * t)
 
 
 # ---------------------------------------------------------------------------
@@ -305,8 +365,8 @@ class BaseLanguageModel(nn.Module):
         total = sum(p.numel() for p in self.parameters())
         return total - self.embedding_param_count()
 
-    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2) -> int:
-        """Analytical KV-cache footprint per token at full sequence length (default BF16/FP16 = 2B)."""
+    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2, seq_len: int | None = None) -> float:
+        """Analytical KV-cache footprint per token at sequence length `seq_len` (default config.seq_len)."""
         raise NotImplementedError
 
     def update_moe_biases(self) -> None:
@@ -321,14 +381,15 @@ class BaseLanguageModel(nn.Module):
         emb = self.embedding_param_count()
         total_non_emb = total - emb
         active_non_emb = self.active_non_emb_param_count()
+        kv_bf16 = self.kv_cache_bytes_per_token(bytes_per_elem=2)
         return {
             "era": self.era_name,
             "total_params": total,
             "embedding_params": emb,
             "total_non_emb_params": total_non_emb,
             "active_non_emb_params": active_non_emb,
-            "kv_bytes_per_token_bf16": self.kv_cache_bytes_per_token(bytes_per_elem=2),
-            "kv_bytes_per_token_fp4_est": self.kv_cache_bytes_per_token(bytes_per_elem=2) // 4,
+            "kv_bytes_per_token_bf16": round(kv_bf16, 1),
+            "kv_bytes_per_token_fp4_est": round(kv_bf16 / 4.0, 1),
         }
 
     def _init_weights(self, module: nn.Module) -> None:

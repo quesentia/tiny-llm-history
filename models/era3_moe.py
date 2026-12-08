@@ -212,9 +212,9 @@ class MiniMoE(BaseLanguageModel):
         inactive = sum(blk.moe.inactive_param_count() for blk in self.blocks)
         return self.total_non_emb_param_count() - inactive
 
-    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2) -> int:
+    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2, seq_len: int | None = None) -> float:
         # Same GQA KV cache as Era 2 (2 * n_layers * n_kv_heads * head_dim * bytes_per_elem)
-        return 2 * self.config.n_layers * self.config.n_kv_heads * self.config.head_dim * bytes_per_elem
+        return float(2 * self.config.n_layers * self.config.n_kv_heads * self.config.head_dim * bytes_per_elem)
 
     def update_moe_biases(self) -> None:
         for blk in self.blocks:

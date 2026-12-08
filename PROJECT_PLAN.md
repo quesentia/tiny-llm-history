@@ -119,7 +119,7 @@ Built on the pretrained `MiniDeepSeekFlash` checkpoint (no architecture changes!
 
 - [x] **Phase 1:** Environment setup (`uv sync`), verify PyTorch MPS on M4, build `data/build_dataset.py` + `data/train_tokenizer.py`
 - [x] **Phase 2:** Build unified `train.py` harness + `models/common.py` + Eras 1, 2, 3 (`MiniGPT2`, `MiniLlama`, `MiniMoE`)
-- [ ] **Phase 3:** Build Era 4 (`MiniDeepSeekFlash`: CED + KV-reuse + MoE + mini-Engram) + unit tests for causal masking & KV cache
+- [x] **Phase 3:** Build Era 4 (`MiniDeepSeekFlash`: CED + KV-reuse + MoE + mini-Engram) + unit tests for causal masking & KV cache
 - [ ] **Phase 4:** Run Act I 4-era benchmark + Era 4 ablations + generate comparison plots
 - [ ] **Phase 5:** Build Act II SFT + `agent_cli.py` (and Mini-GRPO stretch)
 - [ ] **Phase 6:** Polish charts, qualitative samples, and presentation talking points

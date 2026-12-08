@@ -98,9 +98,9 @@ class MiniGPT2(BaseLanguageModel):
         # lm_head shares wte.weight, so only count wte + wpe
         return self.wte.weight.numel() + self.wpe.weight.numel()
 
-    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2) -> int:
+    def kv_cache_bytes_per_token(self, bytes_per_elem: int = 2, seq_len: int | None = None) -> float:
         # 2 (K and V) * n_layers * n_heads * head_dim * bytes_per_elem
-        return 2 * self.config.n_layers * self.config.n_heads * self.config.head_dim * bytes_per_elem
+        return float(2 * self.config.n_layers * self.config.n_heads * self.config.head_dim * bytes_per_elem)
 
     def forward(
         self,
