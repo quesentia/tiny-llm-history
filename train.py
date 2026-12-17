@@ -243,6 +243,7 @@ def main() -> None:
     parser.add_argument("--sample-prompt", type=str, default="Once upon a time, a curious")
     parser.add_argument("--no-load-balance", action="store_true", help="Ablation: disable MoE bias load balancing")
     parser.add_argument("--no-engram", action="store_true", help="Ablation: disable Mini-Engram memory in Era 4")
+    parser.add_argument("--compile", action="store_true", help="Use torch.compile (recommended on CUDA L4/A100)")
     parser.add_argument("--no-ledger", action="store_true", help="Do not append run to runs/experiments.tsv")
     args = parser.parse_args()
 
@@ -267,6 +268,13 @@ def main() -> None:
     )
     model = build_model(args.model, config).to(device)
     param_summary = model.param_summary()
+    raw_model = model
+    if args.compile:
+        if device.type == "cuda":
+            print("Compiling model with torch.compile()...")
+            model = torch.compile(model)
+        else:
+            print(f"Skipping --compile on device={device} (enabled only for CUDA).")
 
     tokens_per_step = args.batch_size * args.grad_accum * config.seq_len
     max_steps = args.max_steps if args.max_steps is not None else max(args.total_tokens // tokens_per_step, 1)
@@ -339,9 +347,9 @@ def main() -> None:
                 scaled_loss.backward()
                 loss_accum += float(loss.detach().item()) / args.grad_accum
 
-            grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), args.grad_clip).item())
+            grad_norm = float(torch.nn.utils.clip_grad_norm_(raw_model.parameters(), args.grad_clip).item())
             optimizer.step()
-            model.update_moe_biases()
+            raw_model.update_moe_biases()
 
             sync_device(device)
             dt = time.perf_counter() - t0
@@ -368,7 +376,7 @@ def main() -> None:
                 "step_ms": round(dt * 1000.0, 2),
                 "tok_per_sec": round(tok_per_sec, 1),
                 "mem_mb": round(mem_mb, 1),
-                **model.get_aux_metrics(),
+                **raw_model.get_aux_metrics(),
             }
 
             if is_eval_step:
@@ -399,7 +407,7 @@ def main() -> None:
                         {
                             "model_name": args.model,
                             "config": asdict(config),
-                            "model_state_dict": model.state_dict(),
+                            "model_state_dict": raw_model.state_dict(),
                             "step": step,
                             "tokens_seen": tokens_seen,
                             "val_bpb": best_val_bpb,
@@ -432,7 +440,7 @@ def main() -> None:
         tokenizer = Tokenizer.from_file(str(tok_path))
         prompt_ids = tokenizer.encode(args.sample_prompt, add_special_tokens=False).ids
         idx = torch.tensor([prompt_ids], dtype=torch.long, device=device)
-        out_ids = model.generate(
+        out_ids = raw_model.generate(
             idx, max_new_tokens=64, temperature=0.8, top_k=40, eos_token_id=meta["eos_token_id"]
         )[0].tolist()
         sample_text = tokenizer.decode(out_ids, skip_special_tokens=True)
@@ -441,7 +449,7 @@ def main() -> None:
         {
             "model_name": args.model,
             "config": asdict(config),
-            "model_state_dict": model.state_dict(),
+            "model_state_dict": raw_model.state_dict(),
             "step": max_steps,
             "tokens_seen": max_steps * tokens_per_step,
             "val_bpb": final_val.get("val_bpb", float("nan")),
@@ -468,7 +476,7 @@ def main() -> None:
         "mean_tok_per_sec": round(mean_tok_per_sec, 1),
         "peak_mem_mb": round(peak_mem_mb, 1),
         "wall_seconds": round(wall_seconds, 2),
-        "aux_metrics": model.get_aux_metrics(),
+        "aux_metrics": raw_model.get_aux_metrics(),
         "sample_prompt": args.sample_prompt,
         "sample_output": sample_text,
     }

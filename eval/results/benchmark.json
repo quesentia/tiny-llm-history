@@ -1,0 +1,258 @@
+{
+  "preset": "small",
+  "device": "mps",
+  "autocast_dtype": "torch.bfloat16",
+  "param_summaries": {
+    "gpt2": {
+      "era": "era1_gpt2",
+      "total_params": 17538816,
+      "embedding_params": 3342336,
+      "total_non_emb_params": 14196480,
+      "active_non_emb_params": 14196480,
+      "kv_bytes_per_token_bf16": 12288.0,
+      "kv_bytes_per_token_fp4_est": 3072.0
+    },
+    "llama": {
+      "era": "era2_llama",
+      "total_params": 17504640,
+      "embedding_params": 3145728,
+      "total_non_emb_params": 14358912,
+      "active_non_emb_params": 14358912,
+      "kv_bytes_per_token_bf16": 4096.0,
+      "kv_bytes_per_token_fp4_est": 1024.0
+    },
+    "moe": {
+      "era": "era3_moe",
+      "total_params": 39500160,
+      "embedding_params": 3145728,
+      "total_non_emb_params": 36354432,
+      "active_non_emb_params": 14236032,
+      "kv_bytes_per_token_bf16": 4096.0,
+      "kv_bytes_per_token_fp4_est": 1024.0
+    },
+    "deepseek_flash": {
+      "era": "era4_deepseek_flash",
+      "total_params": 48905344,
+      "embedding_params": 7339264,
+      "total_non_emb_params": 41566080,
+      "active_non_emb_params": 14286720,
+      "kv_bytes_per_token_bf16": 1408.0,
+      "kv_bytes_per_token_fp4_est": 352.0,
+      "engram_table_params": 4193536,
+      "encoder_active_params": 4833024,
+      "decoder_active_params": 9453312,
+      "kv_bytes_per_token_bf16_asymp": 1024,
+      "layer_modes": [
+        "enc:full",
+        "enc:swa+eng",
+        "enc:reuse",
+        "enc:swa",
+        "dec:full",
+        "dec:reuse+eng",
+        "dec:swa",
+        "dec:reuse"
+      ]
+    }
+  },
+  "kv_scaling": {
+    "seq_lens": [
+      256,
+      512,
+      2048,
+      8192
+    ],
+    "models": {
+      "gpt2": {
+        "era": "era1_gpt2",
+        "by_seq_len": {
+          "256": {
+            "bf16_bytes_per_tok": 12288.0,
+            "fp4_est_bytes_per_tok": 3072.0,
+            "total_mb_b1_bf16": 3.0,
+            "total_mb_b16_bf16": 48.0,
+            "total_mb_b16_fp4_est": 12.0
+          },
+          "512": {
+            "bf16_bytes_per_tok": 12288.0,
+            "fp4_est_bytes_per_tok": 3072.0,
+            "total_mb_b1_bf16": 6.0,
+            "total_mb_b16_bf16": 96.0,
+            "total_mb_b16_fp4_est": 24.0
+          },
+          "2048": {
+            "bf16_bytes_per_tok": 12288.0,
+            "fp4_est_bytes_per_tok": 3072.0,
+            "total_mb_b1_bf16": 24.0,
+            "total_mb_b16_bf16": 384.0,
+            "total_mb_b16_fp4_est": 96.0
+          },
+          "8192": {
+            "bf16_bytes_per_tok": 12288.0,
+            "fp4_est_bytes_per_tok": 3072.0,
+            "total_mb_b1_bf16": 96.0,
+            "total_mb_b16_bf16": 1536.0,
+            "total_mb_b16_fp4_est": 384.0
+          }
+        },
+        "verified_measured_seq_len": 512,
+        "verified_measured_bf16_equiv_bpt": 12288.0
+      },
+      "llama": {
+        "era": "era2_llama",
+        "by_seq_len": {
+          "256": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 1.0,
+            "total_mb_b16_bf16": 16.0,
+            "total_mb_b16_fp4_est": 4.0
+          },
+          "512": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 2.0,
+            "total_mb_b16_bf16": 32.0,
+            "total_mb_b16_fp4_est": 8.0
+          },
+          "2048": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 8.0,
+            "total_mb_b16_bf16": 128.0,
+            "total_mb_b16_fp4_est": 32.0
+          },
+          "8192": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 32.0,
+            "total_mb_b16_bf16": 512.0,
+            "total_mb_b16_fp4_est": 128.0
+          }
+        },
+        "verified_measured_seq_len": 512,
+        "verified_measured_bf16_equiv_bpt": 4096.0
+      },
+      "moe": {
+        "era": "era3_moe",
+        "by_seq_len": {
+          "256": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 1.0,
+            "total_mb_b16_bf16": 16.0,
+            "total_mb_b16_fp4_est": 4.0
+          },
+          "512": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 2.0,
+            "total_mb_b16_bf16": 32.0,
+            "total_mb_b16_fp4_est": 8.0
+          },
+          "2048": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 8.0,
+            "total_mb_b16_bf16": 128.0,
+            "total_mb_b16_fp4_est": 32.0
+          },
+          "8192": {
+            "bf16_bytes_per_tok": 4096.0,
+            "fp4_est_bytes_per_tok": 1024.0,
+            "total_mb_b1_bf16": 32.0,
+            "total_mb_b16_bf16": 512.0,
+            "total_mb_b16_fp4_est": 128.0
+          }
+        },
+        "verified_measured_seq_len": 512,
+        "verified_measured_bf16_equiv_bpt": 4096.0
+      },
+      "deepseek_flash": {
+        "era": "era4_deepseek_flash",
+        "by_seq_len": {
+          "256": {
+            "bf16_bytes_per_tok": 1792.0,
+            "fp4_est_bytes_per_tok": 448.0,
+            "total_mb_b1_bf16": 0.4375,
+            "total_mb_b16_bf16": 7.0,
+            "total_mb_b16_fp4_est": 1.75
+          },
+          "512": {
+            "bf16_bytes_per_tok": 1408.0,
+            "fp4_est_bytes_per_tok": 352.0,
+            "total_mb_b1_bf16": 0.6875,
+            "total_mb_b16_bf16": 11.0,
+            "total_mb_b16_fp4_est": 2.75
+          },
+          "2048": {
+            "bf16_bytes_per_tok": 1120.0,
+            "fp4_est_bytes_per_tok": 280.0,
+            "total_mb_b1_bf16": 2.1875,
+            "total_mb_b16_bf16": 35.0,
+            "total_mb_b16_fp4_est": 8.75
+          },
+          "8192": {
+            "bf16_bytes_per_tok": 1048.0,
+            "fp4_est_bytes_per_tok": 262.0,
+            "total_mb_b1_bf16": 8.1875,
+            "total_mb_b16_bf16": 131.0,
+            "total_mb_b16_fp4_est": 32.75
+          }
+        },
+        "verified_measured_seq_len": 512,
+        "verified_measured_bf16_equiv_bpt": 1408.0
+      }
+    }
+  },
+  "agent_prefill_decode": {
+    "prompt_len": 384,
+    "decode_steps": 64,
+    "batch_size": 1,
+    "device": "mps",
+    "dtype": "torch.bfloat16",
+    "models": {
+      "gpt2": {
+        "era": "era1_gpt2",
+        "prefill_ms": 8.88,
+        "prefill_tok_per_sec": 43252.0,
+        "decode_total_ms": 74.32,
+        "decode_ms_per_tok": 1.161,
+        "decode_tok_per_sec": 861.1,
+        "kv_cache_kb_measured": 5376.0,
+        "peak_mem_mb": 476.6
+      },
+      "llama": {
+        "era": "era2_llama",
+        "prefill_ms": 11.61,
+        "prefill_tok_per_sec": 33088.0,
+        "decode_total_ms": 134.78,
+        "decode_ms_per_tok": 2.106,
+        "decode_tok_per_sec": 474.8,
+        "kv_cache_kb_measured": 1792.0,
+        "peak_mem_mb": 473.1
+      },
+      "moe": {
+        "era": "era3_moe",
+        "prefill_ms": 29.76,
+        "prefill_tok_per_sec": 12901.8,
+        "decode_total_ms": 590.84,
+        "decode_ms_per_tok": 9.232,
+        "decode_tok_per_sec": 108.3,
+        "kv_cache_kb_measured": 1792.0,
+        "peak_mem_mb": 473.1
+      },
+      "deepseek_flash": {
+        "era": "era4_deepseek_flash",
+        "prefill_ms": 30.68,
+        "prefill_tok_per_sec": 12514.7,
+        "decode_total_ms": 638.03,
+        "decode_ms_per_tok": 9.969,
+        "decode_tok_per_sec": 100.3,
+        "kv_cache_kb_measured": 640.0,
+        "peak_mem_mb": 472.0
+      }
+    }
+  },
+  "trained_evals": {},
+  "moe_expert_loads": {}
+}

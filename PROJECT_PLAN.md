@@ -122,4 +122,4 @@ Built on the pretrained `MiniDeepSeekFlash` checkpoint (no architecture changes!
 - [x] **Phase 3:** Build Era 4 (`MiniDeepSeekFlash`: CED + KV-reuse + MoE + mini-Engram) + unit tests for causal masking & KV cache
 - [ ] **Phase 4:** Run Act I 4-era benchmark + Era 4 ablations + generate comparison plots
 - [ ] **Phase 5:** Build Act II SFT + `agent_cli.py` (and Mini-GRPO stretch)
-- [ ] **Phase 6:** Polish charts, qualitative samples, and presentation talking points
+- [ ] **Phase 6:** Polish charts, qualitative samples, presentation talking points, and **"The Future: Looped / Recurrent-Depth Transformers"** closing section (connecting Act I efficiency + Act II R1 token-space CoT to latent test-time depth scaling)
