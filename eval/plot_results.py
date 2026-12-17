@@ -401,6 +401,52 @@ def plot_tokenizer_fertility(data_dir: Path, out_dir: Path) -> bool:
     return True
 
 
+def plot_act2_progression(runs_dir: Path, out_dir: Path) -> bool:
+    """Fig 7: Act II post-training progression (Pretrained -> SFT -> GRPO)."""
+    sft_path = runs_dir / "sft_agent_deepseek_flash" / "summary.json"
+    grpo_path = runs_dir / "grpo_agent_deepseek_flash" / "summary.json"
+    if not sft_path.exists():
+        return False
+
+    sft_sum = json.loads(sft_path.read_text(encoding="utf-8"))
+    stages: list[tuple[str, dict[str, Any]]] = [
+        ("Pretrained\n(Era 4 Base)", sft_sum["pretrained_eval"]),
+        ("+ Tool-Use\nSFT", sft_sum["sft_eval"]),
+    ]
+    if grpo_path.exists():
+        grpo_sum = json.loads(grpo_path.read_text(encoding="utf-8"))
+        stages.append(("+ Mini-GRPO\n(RL)", grpo_sum["grpo_eval"]))
+
+    x = np.arange(len(stages))
+    w = 0.25
+    fmt_vals = [s["format_ok_rate"] * 100.0 for _, s in stages]
+    tool_vals = [s["tool_valid_rate"] * 100.0 for _, s in stages]
+    exact_vals = [s["exact_match_rate"] * 100.0 for _, s in stages]
+
+    fig, ax = plt.subplots(figsize=(8.6, 4.8))
+    b1 = ax.bar(x - w, fmt_vals, width=w, label="Format OK (<think>+<tool>)", color="#64748b")
+    b2 = ax.bar(x, tool_vals, width=w, label="Valid Tool Execution", color="#2563eb")
+    b3 = ax.bar(x + w, exact_vals, width=w, label="Exact Answer Match", color="#10b981")
+
+    for bars in (b1, b2, b3):
+        for bar in bars:
+            h = bar.get_height()
+            ax.text(bar.get_x() + bar.get_width() / 2, h + 1.5, f"{h:.0f}%", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+
+    style_axes(ax)
+    ax.set_title("Act II: Post-Training Unlocks Reasoning & Tool Use (Zero Architecture Changes)", fontsize=11.5, fontweight="bold", pad=12)
+    ax.set_xticks(x)
+    ax.set_xticklabels([name for name, _ in stages], fontsize=10)
+    ax.set_ylabel("Held-Out Accuracy (% ↑)", fontsize=10.5)
+    ax.set_ylim(0, 114)
+    ax.legend(frameon=True, facecolor="white", fontsize=9, loc="upper left")
+
+    fig.tight_layout()
+    fig.savefig(out_dir / "fig7_act2_sft_grpo.png", dpi=200)
+    plt.close(fig)
+    return True
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate presentation plots for tiny-llm-history")
     parser.add_argument("--preset", choices=["small", "large"], default="small")
@@ -424,6 +470,7 @@ def main() -> None:
         ("fig4_prefill_decode_agent.png", plot_agent_prefill_decode(bench, args.out_dir)),
         ("fig5_moe_load_balance.png", plot_moe_load_balance(bench, args.runs_dir, args.preset, args.seed, args.out_dir)),
         ("fig6_tokenizer_fertility.png", plot_tokenizer_fertility(args.data_dir, args.out_dir)),
+        ("fig7_act2_sft_grpo.png", plot_act2_progression(args.runs_dir, args.out_dir)),
     ]
 
     for fname, ok in checks:
