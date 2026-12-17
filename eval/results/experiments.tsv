@@ -1,0 +1,7 @@
+run_name	model	preset	active_non_emb_M	total_non_emb_M	kv_B_per_tok	tokens_M	best_val_bpb	val_narrative_bpb	val_educational_bpb	tok_per_sec	peak_mem_mb	wall_s
+gpt2_small_s42	gpt2	small	14.20	14.20	12288	32.77	1.2527	0.8970	1.8370	12840	272.1	2686.4
+llama_small_s42	llama	small	14.36	14.36	4096	32.77	1.1077	0.7713	1.6646	9995	281.8	3464.5
+moe_small_s42	moe	small	14.24	36.35	4096	32.77	1.0799	0.7467	1.6330	7621	603.0	4581.1
+deepseek_flash_small_s42	deepseek_flash	small	14.29	41.57	1408	32.77	1.0694	0.7364	1.6224	7370	748.6	4722.7
+deepseek_flash_no_engram_small_s42	deepseek_flash	small	14.09	41.37	1408	32.77	1.0736	0.7394	1.6320	7474	679.5	4652.3
+moe_no_lb_small_s42	moe	small	14.24	36.35	4096	32.77	1.0838	0.7514	1.6354	4459	603.3	7661.8
