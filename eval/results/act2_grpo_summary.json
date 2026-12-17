@@ -1,0 +1,126 @@
+{
+  "model_name": "deepseek_flash",
+  "sft_ckpt": "runs/sft_agent_deepseek_flash/best.pt",
+  "steps": 30,
+  "group_size": 4,
+  "kl_beta": 0.04,
+  "wall_seconds": 328.0,
+  "sft_eval": {
+    "n_eval": 50,
+    "format_ok_rate": 1.0,
+    "tool_valid_rate": 1.0,
+    "exact_match_rate": 0.96,
+    "mean_reward": 1.46,
+    "by_task_type": {
+      "hybrid": {
+        "n": 5,
+        "exact_rate": 0.6,
+        "tool_valid_rate": 1.0
+      },
+      "lookup": {
+        "n": 9,
+        "exact_rate": 1.0,
+        "tool_valid_rate": 1.0
+      },
+      "multi_calc": {
+        "n": 17,
+        "exact_rate": 1.0,
+        "tool_valid_rate": 1.0
+      },
+      "single_calc": {
+        "n": 19,
+        "exact_rate": 1.0,
+        "tool_valid_rate": 1.0
+      }
+    },
+    "examples": [
+      {
+        "question": "Noah buys 5 tickets at 7 dollars each and 13 pencils at 6 dollars each. What is the total cost?",
+        "expected": "113",
+        "predicted": "113",
+        "exact": true,
+        "trace": "<|think|> First compute the cost of the tickets and pencils separately, then add them. <|/think|><|tool|> calc(5 * 7) <|/tool|><|obs|> 35 <|/obs|><|tool|> calc(13 * 6) <|/tool|><|obs|> 78 <|/obs|><|tool|> calc(35 + 78) <|/tool|><|obs|> 113 <|/obs|> Final answer: 113<|eos|>"
+      },
+      {
+        "question": "Tell me about moe.",
+        "expected": "Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs.",
+        "predicted": "Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs",
+        "exact": true,
+        "trace": "<|think|> I should look up moe in the encyclopedia. <|/think|><|tool|> lookup(moe) <|/tool|><|obs|> Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs. <|/obs|> Final answer: Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs.<|eos|>"
+      },
+      {
+        "question": "Alice buys 5 apples at 19 dollars each and 11 pencils at 3 dollars each. What is the total cost?",
+        "expected": "128",
+        "predicted": "128",
+        "exact": true,
+        "trace": "<|think|> First compute the cost of the apples and pencils separately, then add them. <|/think|><|tool|> calc(5 * 19) <|/tool|><|obs|> 95 <|/obs|><|tool|> calc(11 * 3) <|/tool|><|obs|> 33 <|/obs|><|tool|> calc(95 + 33) <|/tool|><|obs|> 128 <|/obs|> Final answer: 128<|eos|>"
+      },
+      {
+        "question": "What is (39 + 31) * 5?",
+        "expected": "350",
+        "predicted": "350",
+        "exact": true,
+        "trace": "<|think|> First add 39 and 31, then multiply the sum by 5. <|/think|><|tool|> calc(39 + 31) <|/tool|><|obs|> 70 <|/obs|><|tool|> calc(70 * 5) <|/tool|><|obs|> 350 <|/obs|> Final answer: 350<|eos|>"
+      }
+    ]
+  },
+  "grpo_eval": {
+    "n_eval": 50,
+    "format_ok_rate": 1.0,
+    "tool_valid_rate": 0.96,
+    "exact_match_rate": 0.98,
+    "mean_reward": 1.468,
+    "by_task_type": {
+      "hybrid": {
+        "n": 5,
+        "exact_rate": 0.8,
+        "tool_valid_rate": 0.6
+      },
+      "lookup": {
+        "n": 9,
+        "exact_rate": 1.0,
+        "tool_valid_rate": 1.0
+      },
+      "multi_calc": {
+        "n": 17,
+        "exact_rate": 1.0,
+        "tool_valid_rate": 1.0
+      },
+      "single_calc": {
+        "n": 19,
+        "exact_rate": 1.0,
+        "tool_valid_rate": 1.0
+      }
+    },
+    "examples": [
+      {
+        "question": "Noah buys 5 tickets at 7 dollars each and 13 pencils at 6 dollars each. What is the total cost?",
+        "expected": "113",
+        "predicted": "113",
+        "exact": true,
+        "trace": "<|think|> First compute the cost of the tickets and pencils separately, then add them. <|/think|><|tool|> calc(5 * 7) <|/tool|><|obs|> 35 <|/obs|><|tool|> calc(13 * 6) <|/tool|><|obs|> 78 <|/obs|><|tool|> calc(35 + 78) <|/tool|><|obs|> 113 <|/obs|> Final answer: 113<|eos|>"
+      },
+      {
+        "question": "Tell me about moe.",
+        "expected": "Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs.",
+        "predicted": "Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs",
+        "exact": true,
+        "trace": "<|think|> I should look up moe in the encyclopedia. <|/think|><|tool|> lookup(moe) <|/tool|><|obs|> Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs. <|/obs|> Final answer: Mixture-of-Experts (MoE) activates only a sparse subset of feed-forward experts per token, scaling parameters without scaling FLOPs.<|eos|>"
+      },
+      {
+        "question": "Alice buys 5 apples at 19 dollars each and 11 pencils at 3 dollars each. What is the total cost?",
+        "expected": "128",
+        "predicted": "128",
+        "exact": true,
+        "trace": "<|think|> First compute the cost of the apples and pencils separately, then add them. <|/think|><|tool|> calc(5 * 19) <|/tool|><|obs|> 95 <|/obs|><|tool|> calc(11 * 3) <|/tool|><|obs|> 33 <|/obs|><|tool|> calc(95 + 33) <|/tool|><|obs|> 128 <|/obs|> Final answer: 128<|eos|>"
+      },
+      {
+        "question": "What is (39 + 31) * 5?",
+        "expected": "350",
+        "predicted": "350",
+        "exact": true,
+        "trace": "<|think|> First add 39 and 31, then multiply the sum by 5. <|/think|><|tool|> calc(39 + 31) <|/tool|><|obs|> 70 <|/obs|><|tool|> calc(70 * 5) <|/tool|><|obs|> 350 <|/obs|> Final answer: 350<|eos|>"
+      }
+    ]
+  }
+}
