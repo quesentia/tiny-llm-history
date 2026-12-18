@@ -692,15 +692,15 @@ def build_deck() -> None:
     add_picture_fit(s7, FIG_DIR / "fig1_val_bpb_curves.png", 0.55, 1.52, 12.23, 4.18)
 
     add_kpi_card(s7, 0.6, 5.82, 2.85, 1.12, "1.253 → 1.069", "Overall val_bpb (-14.6% drop)", C_ERA4_DARK, C_EMERALD_TINT)
-    add_kpi_card(s7, 3.69, 5.82, 2.85, 1.12, "0.7364 bpb", "#1 on Narrative (TinyStories)", C_ERA2, C_BLUE_TINT)
-    add_kpi_card(s7, 6.78, 5.82, 2.85, 1.12, "1.6224 bpb", "#1 on Educational (FineWeb-Edu)", C_ERA3, C_AMBER_TINT)
+    add_kpi_card(s7, 3.69, 5.82, 2.85, 1.12, "2.5× Fewer Tokens", "Era 4 @ 13.1M beats GPT-2 @ 32.8M", C_ERA2, C_BLUE_TINT)
+    add_kpi_card(s7, 6.78, 5.82, 2.85, 1.12, "#1 Both Domains", "0.7364 Narr · 1.6224 Edu bpb", C_ERA3, C_AMBER_TINT)
     add_kpi_card(s7, 9.87, 5.82, 2.85, 1.12, "8.7× Smaller KV", "1,408 vs. 12,288 B/tok @ 512", C_ERA4_DARK, C_EMERALD_TINT)
     set_notes(
         s7,
         "Every single architectural era produced a clean, monotonic drop in validation bits-per-byte across the full "
         "32.8M-token run: 1.2527 for GPT-2, 1.1077 for Llama, 1.0799 for MoE, and 1.0694 for MiniDeepSeekFlash. "
-        "Remarkably, restricting 6 of 8 layers to SWA or cross-layer KV reuse did not hurt quality at all—Era 4 won #1 "
-        "on both domains!",
+        "That equals a 2.5x architectural data/compute multiplier: Era 4 at 13.1M tokens (1.2295) already beats GPT-2's "
+        "full 32.8M-token run (1.2527) at identical 14.2M active parameters—and beats Llama's 32.8M run by 24.6M tokens (1.33x)!",
     )
 
     # =======================================================================
@@ -751,20 +751,22 @@ def build_deck() -> None:
 
     # Right stacked insight cards
     insights = [
-        ("Hypothesis Confirmed (3.2× Factual Gain)", "Educational/factual val_bpb improved by -0.0096 vs. -0.0030 on simple TinyStories — sparse n-gram tables excel at recurring facts, entities & technical phrases.", C_ERA4_DARK, C_EMERALD_TINT),
-        ("Virtually Free in Throughput (< 1.4%)", "7,370 tok/s (with Engram) vs. 7,474 tok/s (without) — O(1) hash lookups add zero extra dense FFN matmul FLOPs.", C_ERA2, C_BLUE_TINT),
-        ("Context Gate Opened Organically", "The learned RMSNorm+sigmoid context gate rose from 0.497 → 0.685 during training as the model learned when to trust retrieved memory.", C_ERA3, C_AMBER_TINT),
+        ("Key Discovery: 25× Domain Inversion!", "CED+CSA2+SWA alone boosts Narrative (-0.0073) but leaves Factual flat (-0.0010, 0.13×). Adding Engram flips this to 3.21× (-0.0096 Factual)—delivering 90% of Era 4's factual gain over MoE!", C_ERA4_DARK, C_EMERALD_TINT),
+        ("Coupled Division of Labor (< 1.4% Cost)", "CED/SWA buys an 8.7×–12× smaller KV cache & local fluency; Engram pays back the factual-recall tax in O(1) sparse memory (7,370 vs. 7,474 tok/s).", C_ERA2, C_BLUE_TINT),
+        ("Context Gate Opened Organically", "The learned RMSNorm+sigmoid context gate jumped from 0.497 → 0.700 in the first 200 steps and stayed ~0.69—actively routing n-gram memory.", C_ERA3, C_AMBER_TINT),
     ]
     for i, (t, body, col, tint) in enumerate(insights):
         y = 1.72 + i * 1.72
         add_rect(s9, 8.60, y, 4.13, 1.54, tint, line_color=col, line_pt=1.3, rounded=True)
-        add_textbox(s9, 8.76, y + 0.10, 3.81, 0.34, t, font_size=12, bold=True, color=col)
-        add_textbox(s9, 8.76, y + 0.46, 3.81, 1.00, body, font_size=10.8, color=C_SLATE_DARK)
+        add_textbox(s9, 8.76, y + 0.08, 3.81, 0.32, t, font_size=11.5, bold=True, color=col)
+        add_textbox(s9, 8.76, y + 0.41, 3.81, 1.08, body, font_size=10.2, color=C_SLATE_DARK)
     set_notes(
         s9,
-        "Before writing any code, we hypothesized in PROJECT_PLAN.md that Engram conditional memory would help more on "
-        "factual FineWeb-Edu text than on simple TinyStories. The controlled ablation proved it: Engram improved "
-        "educational val_bpb by -0.0096—more than 3.2x the -0.0030 narrative gain—at less than 1.4% throughput overhead.",
+        "This is the most original finding of the whole project: CED+CSA2/SWA and Engram are NOT independent tricks—"
+        "they form a coupled division of labor. Moving from MoE to Flash WITHOUT Engram improved narrative by -0.0073 "
+        "but left educational/factual nearly flat at -0.0010 (a 0.13x edu/narr ratio). Turning on Engram flipped that "
+        "ratio by 25x to 3.21x (-0.0096 educational vs -0.0030 narrative), accounting for 90% of Era 4's entire factual "
+        "gain over MoE at less than 1.4% throughput cost!",
     )
 
     # =======================================================================
@@ -919,8 +921,8 @@ def build_deck() -> None:
     add_chrome(
         s13,
         "The Future · Closing Synthesis",
-        "What's Next: Looped Transformers & Latent Test-Time Reasoning",
-        "The unifying arc of modern LLMs: decoupling parameters, static memory, KV footprint, and test-time compute.",
+        "What's Next: Looped Transformers & the Four-Substrate Hierarchy",
+        "Core thesis: don't cram everything into dense weights—route each capability to its cheapest computational substrate.",
         13,
         accent=C_PURPLE,
     )

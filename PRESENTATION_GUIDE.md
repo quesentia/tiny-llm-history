@@ -54,6 +54,7 @@
 - **Visual:** `eval/figures/fig1_val_bpb_curves.png`
 - **Headline:** Strict monotonic drop across all 4 eras on **both** domains at matched active parameters:
   - `MiniGPT2` **`1.2527`** → `MiniLlama` **`1.1077`** (`-0.1450`) → `MiniMoE` **`1.0799`** (`-0.0278`) → `MiniDeepSeekFlash` **`1.0694`** (`-0.0105`).
+- **2.5× Architectural Data/Compute Multiplier:** `MiniDeepSeekFlash` at **13.1M tokens** (`1.2295`) already beats `MiniGPT2`'s full **32.8M-token** run (`1.2527`) at identical `14.2M` active parameters (and beats `MiniLlama`'s 32.8M run by **24.6M tokens**, `1.33×` fewer tokens).
 - **Biggest surprise:** Even with 6 of 8 attention layers restricted to SWA or KV Reuse, Era 4 didn't lose quality—it **won #1 overall (`1.0694`), narrative (`0.7364`), and educational (`1.6224`)!**
 
 ### Slide 8 — Act I Efficiency: KV-Cache Scaling & Agent Latency Reality Check
@@ -61,13 +62,13 @@
 - **KV-Cache Win:** For 16 concurrent 8K-context agent sessions, KV cache drops from **1,536 MB** (`GPT-2`) → **512 MB** (`Llama/MoE`, 3×↓) → **131 MB** (`MiniDeepSeekFlash` BF16, **11.7×↓**) → **33 MB** (FP4 est., **46.9×↓**).
 - **Systems Reality Check (great Q&A insight!):** On M4 MPS batch=1 in eager Python, `MiniMoE` & `MiniDeepSeekFlash` decode at ~9–10 ms/tok vs. 1.2–2.1 ms/tok for dense models because per-expert Python dispatch is **kernel-launch bound**, not FLOP-bound. Real serving engines (DeepGEMM / fused grouped-GEMM CUDA) eliminate that gap—proving why **architecture and systems kernels must co-design**.
 
-### Slide 9 — Controlled Ablation 1: Mini-Engram Conditional Memory
+### Slide 9 — Controlled Ablation 1: Mini-Engram & the 25× Domain-Inversion Discovery
 - **Visual:** `eval/figures/fig3_engram_ablation.png`
-- **Headline:** Removing Mini-Engram hurts overall `val_bpb` by `+0.0042` (`1.0694 → 1.0736`), and crucially:
-  - Narrative (TinyStories): `-0.0030` bpb
-  - **Educational / Factual (FineWeb-Edu): `-0.0096` bpb — a 3.2× larger gain on factual text!**
-  - Throughput impact: `< 1.4%` (`7,370` vs `7,474 tok/s`), because hash lookups are `O(1)` memory ops rather than dense matmuls.
-- **Bonus observation:** During training, the Engram context gate `eng_g` organically rose from `0.497 → 0.685` as the model learned to trust retrieved n-gram memory!
+- **Centerpiece Original Insight (Coupled Division of Labor):**
+  - `MoE → Flash w/o Engram` (CED + CSA2 + SWA alone): Narrative drops **`-0.0073`**, while Educational/Factual barely moves (**`-0.0010`**, `edu/narr = 0.13×`)!
+  - `Flash w/o Engram → Flash w/ Engram`: Ratio **inverts by 25× (`0.13× → 3.21×`)** — Narrative drops `-0.0030`, while **Educational/Factual drops `-0.0096`** (**90% of Era 4's entire factual gain over MoE!**).
+  - **Takeaway:** CED + CSA2/SWA buys an `8.7×–12×` smaller KV cache & fluent local modeling, while Engram pays back the factual-recall tax in `O(1)` sparse memory (`< 1.4%` throughput cost: `7,370` vs `7,474 tok/s`).
+- **Organic Gate Trajectory:** The learned Engram context gate rose from `0.497 → 0.700` over the first 200 steps and held steady at `~0.69`.
 
 ### Slide 10 — Controlled Ablation 2: DeepSeek-V3 Aux-Loss-Free MoE Load Balancing
 - **Visual:** `eval/figures/fig5_moe_load_balance.png`
