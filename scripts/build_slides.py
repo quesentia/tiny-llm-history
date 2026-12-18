@@ -13,6 +13,8 @@ Usage:
 from __future__ import annotations
 
 from pathlib import Path
+import re
+import zipfile
 from PIL import Image
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -297,6 +299,40 @@ def add_kpi_card(
     add_rect(slide, left, top, width, height, bg, line_color=accent, line_pt=1.3, rounded=True)
     add_textbox(slide, left + 0.12, top + 0.08, width - 0.24, height * 0.55, value, font_size=19, bold=True, color=accent, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE)
     add_textbox(slide, left + 0.12, top + height * 0.56, width - 0.24, height * 0.38, label, font_size=10.5, color=C_SLATE_DARK, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.TOP)
+
+
+def fix_keynote_ooxml(pptx_path: Path) -> None:
+    """Fix python-pptx's missing <p:notesMasterIdLst> and stale screen4x3 attribute.
+
+    Apple Keynote strictly validates OOXML presentation.xml:
+      1. When notes slides exist, <p:notesMasterIdLst> must reference the
+         notesMaster relationship ID right after </p:sldMasterIdLst>.
+      2. Custom 16:9 slide sizes should not carry a conflicting type="screen4x3".
+    """
+    tmp_path = pptx_path.with_suffix(".tmp.pptx")
+    with zipfile.ZipFile(pptx_path, "r") as src:
+        rels_xml = src.read("ppt/_rels/presentation.xml.rels").decode("utf-8")
+        m = re.search(
+            r'Id="(rId\d+)"[^>]*Type="http://schemas\.openxmlformats\.org/officeDocument/2006/relationships/notesMaster"',
+            rels_xml,
+        )
+        notes_rid = m.group(1) if m else None
+
+        with zipfile.ZipFile(tmp_path, "w", zipfile.ZIP_DEFLATED) as dst:
+            for item in src.infolist():
+                data = src.read(item.filename)
+                if item.filename == "ppt/presentation.xml":
+                    txt = data.decode("utf-8")
+                    if notes_rid and "<p:notesMasterIdLst>" not in txt:
+                        txt = txt.replace(
+                            "</p:sldMasterIdLst>",
+                            f'</p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="{notes_rid}"/></p:notesMasterIdLst>',
+                            1,
+                        )
+                    txt = txt.replace(' type="screen4x3"', "")
+                    data = txt.encode("utf-8")
+                dst.writestr(item, data)
+    tmp_path.replace(pptx_path)
 
 
 # ---------------------------------------------------------------------------
@@ -979,6 +1015,7 @@ def build_deck() -> None:
 
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(OUT_PATH))
+    fix_keynote_ooxml(OUT_PATH)
     print(f"Saved {len(prs.slides)}-slide widescreen deck to {OUT_PATH} ({OUT_PATH.stat().st_size / 1024:.1f} KB)")
 
 
