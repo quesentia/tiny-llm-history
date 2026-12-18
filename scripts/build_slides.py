@@ -352,7 +352,8 @@ def build_deck() -> None:
     add_rect(s1, 0, 0, 13.333, 0.12, C_ERA4)
 
     # Top badge
-    b = add_rect(s1, 0.8, 0.85, 3.6, 0.36, C_SLATE_DARK, line_color=C_ERA4, line_pt=1.2, rounded=True)
+    b = add_rect(s1, 0.8, 0.85, 3.6, 0.38, C_SLATE_DARK, line_color=C_ERA4, line_pt=1.2, rounded=True)
+    b.text_frame.vertical_anchor = MSO_ANCHOR.MIDDLE
     p = b.text_frame.paragraphs[0]
     p.alignment = PP_ALIGN.CENTER
     r = p.add_run()
@@ -482,8 +483,8 @@ def build_deck() -> None:
             ("Zero-Leakage Splits:", "142,620 train docs (45.7M tok) / 6,592 val docs (2.13M tok), stratified by domain, verified 0 exact overlap."),
             ("Custom 8,192-Vocab BPE:", "Byte-level (0 <unk>), with 10 Act II special tokens (<|think|>, <|tool|>, <|obs|>...) reserved at IDs 0..9 and exact per-token UTF-8 byte lengths."),
         ],
-        font_size=11.5,
-        space_after=8,
+        font_size=12.5,
+        space_after=11,
     )
 
     # Right: fig6 + callout
@@ -623,11 +624,11 @@ def build_deck() -> None:
         add_textbox(s5, x + 0.16, 2.18, 3.59, 0.26, fname, font_size=10, color=C_MUTED, font_name=FONT_MONO)
 
         # Code box
-        add_rect(s5, x + 0.14, 2.52, 3.63, 2.65, C_NAVY, rounded=True)
-        add_textbox(s5, x + 0.22, 2.62, 3.47, 2.48, code, font_size=9.5, color=C_WHITE, font_name=FONT_MONO)
+        add_rect(s5, x + 0.14, 2.52, 3.63, 2.40, C_NAVY, rounded=True)
+        add_textbox(s5, x + 0.22, 2.66, 3.47, 2.20, code, font_size=10.6, color=C_WHITE, font_name=FONT_MONO)
 
         # Takeaway
-        add_textbox(s5, x + 0.16, 5.32, 3.59, 1.40, takeaway, font_size=11.5, color=C_SLATE_DARK)
+        add_textbox(s5, x + 0.16, 5.10, 3.59, 1.55, takeaway, font_size=12, color=C_SLATE_DARK)
     set_notes(
         s5,
         "Following Karpathy's nanoGPT philosophy, each era is a single clean file. Era 1 to Era 2 swaps in RoPE, "
@@ -692,9 +693,9 @@ def build_deck() -> None:
     add_textbox(s6, 0.8, 5.46, 5.45, 0.30, "Mini-Engram Conditional Memory (4.19M Sparse Params)", font_size=11.5, bold=True, color=C_ERA4_DARK)
     add_textbox(
         s6, 0.8, 5.78, 5.45, 1.02,
-        "Hashes strictly causal bigrams (x_{t-1}, x_t) & trigrams (x_{t-2}, x_{t-1}, x_t) into 4 prime-sized tables (16,381 × 32) "
+        "Hashes strictly causal bigrams (xₜ₋₁, xₜ) & trigrams (xₜ₋₂, xₜ₋₁, xₜ) into 4 prime-sized tables (16,381 × 32) "
         "and fuses retrieved memory into the residual stream via a learned RMSNorm + sigmoid context gate.",
-        font_size=10.5, color=C_SLATE_DARK,
+        font_size=10.8, color=C_SLATE_DARK,
     )
 
     add_rect(s6, 6.88, 5.38, 5.85, 1.50, C_BG_SOFT, line_color=C_BORDER, line_pt=1.2, rounded=True)
@@ -915,7 +916,7 @@ def build_deck() -> None:
         "           using GRPO RL without changing DeepSeek-V3.\n"
         "  [Answer] Final answer: DeepSeek-R1 (2025)...  ✓"
     )
-    add_textbox(s12, 0.80, 2.15, 7.25, 4.55, term_text, font_size=10.3, color=C_WHITE, font_name=FONT_MONO)
+    add_textbox(s12, 0.80, 2.18, 7.25, 4.55, term_text, font_size=11.2, color=C_WHITE, font_name=FONT_MONO)
 
     # Right top: What works
     add_rect(s12, 8.48, 1.65, 4.25, 2.35, C_EMERALD_TINT, line_color=C_ERA4, line_pt=1.3, rounded=True)
