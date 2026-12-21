@@ -2,7 +2,21 @@
 
 A controlled, laptop-trainable (Apple Silicon M4 MPS & NVIDIA CUDA) study of how open-source LLM architectures evolved from **GPT-2** to **DeepSeek-V4.1-Flash** — how **DeepSeek-R1**'s reasoning & agentic post-training shift connects to modern architectural design — and where **Looped / Recurrent-Depth Transformers** point next.
 
-Built as a solo AI201 final project: every single experiment, ablation, and live agent demo below was trained from scratch on a **MacBook Pro M4 (16 GB)** in native PyTorch `bfloat16`.
+Built as a solo AI201 final project: every single experiment, ablation, live agent demo, and interactive **Model X-Ray Debugger** below was trained and built from scratch on a **MacBook Pro M4 (16 GB)** in native PyTorch `bfloat16`.
+
+---
+
+## Interactive Model X-Ray Debugger ("Debug an LLM Like Code")
+
+Launch the browser-based step-by-step debugger to traverse a short prompt through every layer—inspecting exact tensor shapes (`[1, T] → [1, T, D] → [1, T, 8192]`), live numerical heatmaps, causal attention matrices, Mini-Engram n-gram hash lookups & context gates, MoE specialist routing, and top-10 next-word probabilities:
+
+```bash
+uv run python xray/server.py --open
+```
+
+Supports two interactive modes right in the UI:
+- **Ultra-Tiny Glass-Box Mode (`2 layers, d=8`):** Every single floating-point number in every tensor is visible on screen.
+- **Real Trained `MiniDeepSeekFlash` Mode (`14.29M active, 8 layers, d=384`):** Runs the actual trained Era 4 checkpoint live with one-click `+ Append Winner` autoregressive stepping.
 
 ---
 
