@@ -25,6 +25,7 @@ import torch.nn.functional as F
 from models import build_model
 from models.common import ModelConfig, apply_rope, repeat_kv
 from models.era4_deepseek_flash import MiniDeepSeekFlash
+from models.hub import ensure_checkpoint
 
 DEFAULT_CKPT = Path("runs/deepseek_flash_small_s42/best.pt")
 DEFAULT_TOK = Path("data/processed/en_small/tokenizer.json")
@@ -136,8 +137,10 @@ class ModelXRayEngine:
         self._fit_glassbox_presets()
         self.glassbox_model.eval()
 
-        # 2) Load real trained MiniDeepSeekFlash checkpoint if present
+        # 2) Load real trained MiniDeepSeekFlash checkpoint (auto-downloading if needed)
         self.trained_model: MiniDeepSeekFlash | None = None
+        if not ckpt_path.exists():
+            ensure_checkpoint(ckpt_path, allow_fail=True)
         if ckpt_path.exists():
             ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
             cfg = ModelConfig(**ckpt["config"])

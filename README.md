@@ -2,7 +2,26 @@
 
 A controlled, laptop-trainable (Apple Silicon M4 MPS & NVIDIA CUDA) study of how open-source LLM architectures evolved from **GPT-2** to **DeepSeek-V4.1-Flash** — how **DeepSeek-R1**'s reasoning & agentic post-training shift connects to modern architectural design — and where **Looped / Recurrent-Depth Transformers** point next.
 
-Built as a solo AI201 final project: every single experiment, ablation, live agent demo, and interactive **Model X-Ray Debugger** below was trained and built from scratch on a **MacBook Pro M4 (16 GB)** in native PyTorch `bfloat16`.
+Built as a solo AI201 final project: every single experiment, ablation, live agent demo, and interactive **Model X-Ray Debugger** below was trained and built from scratch on a **MacBook M4 (16 GB)** in native PyTorch `bfloat16`.
+
+---
+
+## Quick Start: Try It Yourself in 2 Commands
+
+Clone the repo and run either interactive demo — the tokenizer is included in the repository, and the trained weights (~104 MB) download automatically on first launch from [GitHub Releases](https://github.com/quesentia/tiny-llm-history/releases/tag/v1.0-checkpoints):
+
+```bash
+git clone https://github.com/quesentia/tiny-llm-history.git
+cd tiny-llm-history
+
+# 1. Interactive Model X-Ray Debugger (opens in your browser)
+uv run python xray/server.py --open
+
+# 2. Live Tool-Using Micro-Agent (4-question showcase, or omit --demo to chat interactively)
+uv run python sft_agent/agent_cli.py --demo --device cpu
+```
+
+> **Prerequisites:** [`uv`](https://docs.astral.sh/uv/) (recommended; auto-installs Python 3.12 + PyTorch). Runs cleanly on any Mac, Linux, or Windows CPU.
 
 ---
 

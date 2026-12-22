@@ -26,6 +26,7 @@ import torch
 
 from models import build_model
 from models.common import ModelConfig, get_device
+from models.hub import ensure_checkpoint
 from sft_agent.tools import run_react_rollout
 
 DEMO_PROMPTS = [
@@ -74,7 +75,7 @@ def render_trace(assistant_text: str) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Interactive Act II ReAct CLI on MiniDeepSeekFlash")
-    parser.add_argument("--ckpt", type=Path, default=Path("runs/sft_agent_deepseek_flash/best.pt"))
+    parser.add_argument("--ckpt", type=Path, default=Path("runs/grpo_agent_deepseek_flash/best.pt"))
     parser.add_argument("--tok-path", type=Path, default=Path("data/processed/en_small/tokenizer.json"))
     parser.add_argument("--prompt", type=str, default=None, help="Run a single question and exit")
     parser.add_argument("--demo", action="store_true", help="Run 4 curated showcase questions")
@@ -86,7 +87,8 @@ def main() -> None:
     device = get_device(args.device)
     tokenizer = Tokenizer.from_file(str(args.tok_path))
 
-    ckpt = torch.load(args.ckpt, map_location="cpu", weights_only=False)
+    ckpt_path = ensure_checkpoint(args.ckpt)
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     cfg = ModelConfig(**ckpt["config"])
     model = build_model(ckpt["model_name"], cfg).to(device).eval()
     model.load_state_dict(ckpt["model_state_dict"])

@@ -3,9 +3,12 @@ __pycache__/
 *.pyc
 .DS_Store
 
-# Generated artifacts & data caches
+# Generated artifacts & data caches (keep the 538 KB tokenizer tracked for out-of-the-box demos)
 data/raw/
-data/processed/
+data/processed/*
+!data/processed/en_small/
+data/processed/en_small/*
+!data/processed/en_small/tokenizer.json
 runs/
 *.pt
 *.bin
