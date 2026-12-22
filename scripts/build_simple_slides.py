@@ -87,18 +87,6 @@ def add_simple_chrome(
 
     add_rect(slide, 0.65, 1.56, 12.03, 0.015, C_BORDER)
 
-    add_rect(slide, 0.65, 7.06, 12.03, 0.012, C_BORDER)
-    add_textbox(
-        slide, 0.65, 7.11, 9.5, 0.28,
-        "Inside a Modern AI Brain  ·  AI201 Final Project  ·  github.com/quesentia/tiny-llm-history",
-        font_size=10, color=C_MUTED,
-    )
-    add_textbox(
-        slide, 11.2, 7.11, 1.48, 0.28,
-        f"{num} / {TOTAL}",
-        font_size=10, bold=True, color=C_MUTED, align=PP_ALIGN.RIGHT,
-    )
-
 
 def build_simple_deck() -> None:
     prs = Presentation()
@@ -150,7 +138,7 @@ def build_simple_deck() -> None:
 
     add_textbox(
         s1, 0.85, 6.28, 11.6, 0.60,
-        "Enes Onaran   ·   MacBook Pro M4 (16 GB)   ·   Public Repo: github.com/quesentia/tiny-llm-history",
+        "Enes Onaran   ·   MacBook M4 (16 GB)   ·   Public Repo: github.com/quesentia/tiny-llm-history",
         font_size=13, color=C_LIGHT_TEXT,
     )
     set_notes(
@@ -205,7 +193,7 @@ def build_simple_deck() -> None:
     set_notes(
         s2,
         "I chose this project because I didn't want LLMs to stay a black box. By shrinking four famous architectures down "
-        "to ~14 million active numbers each, everything runs right on my MacBook Pro—and we can inspect every layer directly.",
+        "to ~14 million active numbers each, everything runs right on my MacBook—and we can inspect every layer directly.",
     )
 
     # =======================================================================
@@ -254,7 +242,7 @@ def build_simple_deck() -> None:
         s4,
         "Fair Comparison",
         "Every Generation Improved — Using the Exact Same Budget",
-        "All 4 models read the exact same 32.8 million word-pieces on one MacBook Pro. Lower score = better predictions.",
+        "All 4 models read the exact same 32.8 million word-pieces on one MacBook. Lower score = better predictions.",
         4,
         accent=C_ERA4,
     )

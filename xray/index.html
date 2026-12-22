@@ -1,394 +1,698 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>LLM Model X-Ray Debugger — MiniDeepSeekFlash</title>
+<title>Model X-Ray — Interactive LLM Layer Debugger</title>
 <style>
-  :root {
-    --bg: #0b1120;
-    --panel: #111827;
-    --card: #1e293b;
-    --border: #334155;
-    --text: #f1f5f9;
-    --muted: #94a3b8;
-    --emerald: #10b981;
-    --emerald-soft: rgba(16, 185, 129, 0.14);
-    --blue: #3b82f6;
-    --blue-soft: rgba(59, 130, 246, 0.15);
-    --amber: #f59e0b;
-    --amber-soft: rgba(245, 158, 11, 0.15);
-    --purple: #a855f7;
-    --purple-soft: rgba(168, 85, 247, 0.16);
-    --rose: #f43f5e;
+  :root[data-theme="light"] {
+    --bg: #f6f7f9;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --surface-3: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06);
+    --accent: #059669;
+    --accent-hover: #047857;
+    --accent-soft: #ecfdf5;
+    --accent-border: #a7f3d0;
+    --blue: #2563eb;
+    --blue-soft: #eff6ff;
+    --blue-border: #bfdbfe;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --amber-border: #fde68a;
+    --purple: #7c3aed;
+    --purple-soft: #f5f3ff;
+    --purple-border: #ddd6fe;
+    --teal: #0d9488;
+    --teal-soft: #f0fdfa;
+    --teal-border: #99f6e4;
+    --masked-bg: repeating-linear-gradient(
+      -45deg,
+      #f8fafc,
+      #f8fafc 4px,
+      #f1f5f9 4px,
+      #f1f5f9 8px
+    );
+    --cell-text-dark: #0f172a;
+    --cell-text-light: #ffffff;
   }
+
+  :root[data-theme="dark"] {
+    --bg: #0b0f17;
+    --surface: #111827;
+    --surface-2: #161f30;
+    --surface-3: #1e293b;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.28);
+    --text: #f8fafc;
+    --text-2: #cbd5e1;
+    --muted: #94a3b8;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+    --accent: #10b981;
+    --accent-hover: #34d399;
+    --accent-soft: rgba(16, 185, 129, 0.13);
+    --accent-border: rgba(16, 185, 129, 0.35);
+    --blue: #60a5fa;
+    --blue-soft: rgba(59, 130, 246, 0.14);
+    --blue-border: rgba(96, 165, 250, 0.35);
+    --amber: #fbbf24;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --amber-border: rgba(251, 191, 36, 0.35);
+    --purple: #c084fc;
+    --purple-soft: rgba(168, 85, 247, 0.14);
+    --purple-border: rgba(192, 132, 252, 0.35);
+    --teal: #2dd4bf;
+    --teal-soft: rgba(20, 184, 166, 0.14);
+    --teal-border: rgba(45, 212, 191, 0.35);
+    --masked-bg: repeating-linear-gradient(
+      -45deg,
+      #0f172a,
+      #0f172a 4px,
+      #162033 4px,
+      #162033 8px
+    );
+    --cell-text-dark: #f8fafc;
+    --cell-text-light: #ffffff;
+  }
+
   * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
   body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Inter, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Inter, sans-serif;
     background: var(--bg);
     color: var(--text);
-    height: 100vh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
   }
+
+  /* Top Navigation Header */
   header {
-    background: var(--panel);
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
-    padding: 10px 18px;
+    padding: 12px 22px;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 16px;
+    flex-wrap: wrap;
+    box-shadow: var(--shadow-sm);
+    z-index: 10;
   }
   .brand {
     display: flex;
     align-items: center;
-    gap: 9px;
-    font-weight: 700;
-    font-size: 16px;
-    letter-spacing: -0.01em;
-    margin-right: 8px;
+    gap: 10px;
+    margin-right: 4px;
   }
-  .brand-pill {
-    background: var(--emerald-soft);
-    border: 1px solid var(--emerald);
-    color: var(--emerald);
-    font-size: 11px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-weight: 700;
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #059669, #0d9488);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(5, 150, 105, 0.28);
   }
-  .prompt-bar {
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; }
+  .brand-sub { font-size: 11px; color: var(--muted); font-weight: 500; }
+
+  /* Segmented Mode Toggle */
+  .segmented {
+    display: inline-flex;
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* Prompt Bar */
+  .prompt-form {
     display: flex;
     flex: 1;
     min-width: 280px;
-    gap: 8px;
     align-items: center;
+    gap: 8px;
   }
-  input[type="text"], select {
-    background: var(--bg);
-    color: var(--text);
+  .prompt-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 8px 12px;
-    font-size: 14px;
+    border-radius: 10px;
+    padding: 0 12px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .prompt-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+    background: var(--surface);
+  }
+  .prompt-wrap input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: "SF Mono", "Menlo", ui-monospace, monospace;
+    font-size: 13.5px;
+    padding: 9px 6px;
     outline: none;
   }
-  input[type="text"] { flex: 1; font-family: "Menlo", monospace; }
-  input[type="text"]:focus, select:focus { border-color: var(--emerald); }
-  button {
-    background: var(--card);
-    color: var(--text);
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    color: var(--text-2);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 8px 13px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.14s ease;
     white-space: nowrap;
   }
-  button:hover { border-color: var(--emerald); background: #26354d; }
-  button.primary { background: var(--emerald); border-color: var(--emerald); color: #042f2e; }
-  button.primary:hover { background: #34d399; }
-  button.purple { background: var(--purple-soft); border-color: var(--purple); color: #e9d5ff; }
-  button.purple:hover { background: rgba(168, 85, 247, 0.28); }
-  button.chip { padding: 4px 10px; font-size: 11.5px; color: var(--muted); }
-  button.chip:hover { color: var(--text); }
+  .btn:hover { border-color: var(--border-strong); background: var(--surface-2); color: var(--text); }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(5, 150, 105, 0.25);
+  }
+  .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #ffffff; }
+  .btn.secondary {
+    background: var(--purple-soft);
+    border-color: var(--purple-border);
+    color: var(--purple);
+  }
+  .btn.secondary:hover { filter: brightness(0.96); }
+  .btn.icon-only { padding: 8px 9px; }
+  .btn.chip {
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 500;
+    border-radius: 999px;
+    background: var(--surface);
+  }
 
-  .toolbar {
-    background: #0f172a;
+  /* Debugger Sub-bar */
+  .subbar {
+    background: var(--surface-2);
     border-bottom: 1px solid var(--border);
-    padding: 8px 18px;
+    padding: 9px 22px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     flex-wrap: wrap;
   }
-  .debug-controls { display: flex; align-items: center; gap: 8px; }
-  .step-counter {
-    font-family: "Menlo", monospace;
-    font-size: 12.5px;
-    color: var(--emerald);
-    background: var(--emerald-soft);
-    padding: 5px 10px;
-    border-radius: 6px;
+  .debug-group { display: flex; align-items: center; gap: 7px; }
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: 6px;
   }
-  .presets { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .progress-bar {
+    width: 140px;
+    height: 6px;
+    background: var(--surface-3);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.2s ease;
+  }
+  .step-label {
+    font-family: "SF Mono", "Menlo", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-2);
+  }
+  .presets { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .presets-label { font-size: 11.5px; color: var(--muted); font-weight: 500; margin-right: 2px; }
 
+  /* Main Split Workspace */
   main {
     display: flex;
     flex: 1;
     overflow: hidden;
   }
+
+  /* Call Stack Sidebar */
   aside {
-    width: 310px;
-    min-width: 260px;
-    background: var(--panel);
+    width: 315px;
+    min-width: 270px;
+    background: var(--surface);
     border-right: 1px solid var(--border);
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
-  .aside-title {
-    padding: 10px 14px;
+  .aside-header {
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.08em;
-    color: var(--muted);
     text-transform: uppercase;
-    border-bottom: 1px solid var(--border);
-    display: flex;
-    justify-content: space-between;
+    color: var(--muted);
   }
-  .callstack {
+  .stack-list {
     flex: 1;
     overflow-y: auto;
-    padding: 8px;
+    padding: 10px 10px 20px;
   }
   .stack-item {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
-    margin-bottom: 4px;
-    border-radius: 8px;
-    border: 1px solid transparent;
+    padding: 9px 11px 9px 14px;
+    margin-bottom: 3px;
+    border-radius: 9px;
     cursor: pointer;
     font-size: 12.5px;
-    transition: background 0.12s;
+    color: var(--text-2);
+    border: 1px solid transparent;
+    transition: all 0.12s ease;
   }
-  .stack-item:hover { background: rgba(255,255,255,0.04); }
+  .stack-item:hover { background: var(--surface-2); color: var(--text); }
   .stack-item.active {
-    background: var(--emerald-soft);
-    border-color: var(--emerald);
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--text);
     font-weight: 600;
   }
-  .stack-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .stack-item.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .stack-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
   .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
   .stack-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .shape-tag {
-    font-family: "Menlo", monospace;
+  .shape-pill {
+    font-family: "SF Mono", "Menlo", monospace;
     font-size: 10.5px;
+    font-weight: 600;
     color: var(--muted);
-    background: var(--bg);
-    padding: 2px 6px;
-    border-radius: 4px;
+    background: var(--surface-3);
+    padding: 2px 7px;
+    border-radius: 6px;
     flex-shrink: 0;
   }
+  .stack-item.active .shape-pill {
+    background: var(--surface);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+  }
 
+  /* Main X-Ray Inspector */
   .inspector {
     flex: 1;
     overflow-y: auto;
-    padding: 20px 26px 40px;
+    padding: 24px 30px 44px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 18px;
+    max-width: 1220px;
+    margin: 0 auto;
+    width: 100%;
   }
   .card {
-    background: var(--panel);
+    background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 16px 20px;
+    border-radius: 14px;
+    padding: 20px 24px;
+    box-shadow: var(--shadow-sm);
   }
-  .step-header {
+  .card-head {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 8px;
+    justify-content: space-between;
+    gap: 12px;
     flex-wrap: wrap;
+    margin-bottom: 12px;
   }
+  .card-title { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+
+  .hero-header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
   .badge {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
-    padding: 3px 9px;
+    letter-spacing: 0.06em;
+    padding: 4px 10px;
     border-radius: 999px;
-    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
-  .badge-INPUT { background: var(--blue-soft); color: #93c5fd; border: 1px solid var(--blue); }
-  .badge-EMBED { background: var(--purple-soft); color: #d8b4fe; border: 1px solid var(--purple); }
-  .badge-ENCODER { background: var(--blue-soft); color: #93c5fd; border: 1px solid var(--blue); }
-  .badge-DECODER { background: var(--emerald-soft); color: #6ee7b7; border: 1px solid var(--emerald); }
-  .badge-ENGRAM { background: rgba(20, 184, 166, 0.18); color: #5eead4; border: 1px solid #14b8a6; }
-  .badge-MOE { background: var(--amber-soft); color: #fcd34d; border: 1px solid var(--amber); }
-  .badge-OUTPUT { background: var(--purple-soft); color: #e9d5ff; border: 1px solid var(--purple); }
+  .badge-INPUT   { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+  .badge-EMBED   { background: var(--purple-soft); color: var(--purple); border: 1px solid var(--purple-border); }
+  .badge-ENCODER { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+  .badge-DECODER { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-border); }
+  .badge-ENGRAM  { background: var(--teal-soft); color: var(--teal); border: 1px solid var(--teal-border); }
+  .badge-MOE     { background: var(--amber-soft); color: var(--amber); border: 1px solid var(--amber-border); }
+  .badge-OUTPUT  { background: var(--purple-soft); color: var(--purple); border: 1px solid var(--purple-border); }
 
-  h2 { margin: 0; font-size: 20px; font-weight: 700; }
-  .explanation { color: #cbd5e1; font-size: 14.5px; line-height: 1.55; margin: 6px 0 0; }
+  h1.step-title { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; color: var(--text); }
+  .explanation { color: var(--text-2); font-size: 14.5px; line-height: 1.62; margin: 8px 0 0; }
 
+  /* Tensor Shape Flow Strip */
   .pipeline {
+    margin-top: 16px;
     display: flex;
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
-    background: var(--bg);
+    background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 11px;
     padding: 12px 16px;
-    font-family: "Menlo", monospace;
-    font-size: 13px;
   }
-  .pipe-box {
-    background: var(--card);
+  .shape-node {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
     border: 1px solid var(--border);
-    padding: 6px 12px;
-    border-radius: 8px;
-    color: #7dd3fc;
-    font-weight: 700;
+    border-radius: 9px;
+    padding: 6px 13px;
+    min-width: 138px;
   }
-  .pipe-box.out { color: #6ee7b7; border-color: var(--emerald); }
-  .pipe-op { color: var(--muted); font-size: 12px; flex: 1; min-width: 220px; text-align: center; }
+  .shape-node.out { border-color: var(--accent-border); background: var(--accent-soft); }
+  .shape-node-lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .shape-node-val { font-family: "SF Mono", "Menlo", monospace; font-size: 13px; font-weight: 700; color: var(--text); margin-top: 2px; }
+  .shape-node.out .shape-node-val { color: var(--accent); }
+  .pipe-formula {
+    flex: 1;
+    min-width: 210px;
+    text-align: center;
+    font-family: "SF Mono", "Menlo", monospace;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 6px;
+  }
 
-  /* Token chips */
-  .token-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  /* Token Chips */
+  .token-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
   .tok-chip {
-    background: var(--card);
-    border: 1px solid var(--blue);
-    border-radius: 10px;
-    padding: 10px 14px;
-    min-width: 90px;
+    background: var(--surface-2);
+    border: 1px solid var(--blue-border);
+    border-radius: 11px;
+    padding: 12px 16px;
+    min-width: 98px;
     text-align: center;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
   }
-  .tok-word { font-size: 17px; font-weight: 700; font-family: "Menlo", monospace; color: #fff; }
-  .tok-meta { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: "Menlo", monospace; }
+  .tok-chip:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .tok-word { font-family: "SF Mono", "Menlo", monospace; font-size: 17px; font-weight: 700; color: var(--text); }
+  .tok-id { font-family: "SF Mono", "Menlo", monospace; font-size: 11px; font-weight: 600; color: var(--blue); margin-top: 5px; }
+  .tok-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 
-  /* Matrix / Heatmap table */
-  .matrix-wrap { overflow-x: auto; margin-top: 10px; }
-  table.mat { border-collapse: separate; border-spacing: 3px; font-family: "Menlo", monospace; font-size: 11.5px; }
-  table.mat th { color: var(--muted); font-weight: 600; padding: 4px 6px; text-align: center; }
-  table.mat th.row-h { text-align: right; color: #e2e8f0; padding-right: 10px; white-space: nowrap; }
-  table.mat td {
-    min-width: 54px;
-    height: 30px;
-    text-align: center;
-    border-radius: 5px;
-    padding: 2px 5px;
+  /* Matrices & Heatmaps */
+  .matrix-wrap { overflow-x: auto; padding-bottom: 4px; }
+  table.mat { border-collapse: separate; border-spacing: 4px; font-family: "SF Mono", "Menlo", monospace; font-size: 11.5px; }
+  table.mat th {
+    color: var(--muted);
     font-weight: 600;
-    transition: transform 0.1s;
+    font-size: 11px;
+    padding: 4px 6px;
+    text-align: center;
   }
-  table.mat td:hover { outline: 2px solid #fff; transform: scale(1.06); }
-  .blocked-cell {
-    background: rgba(15, 23, 42, 0.7) !important;
-    color: #475569 !important;
-    font-size: 10px;
-    border: 1px dashed #334155;
+  table.mat th.row-h {
+    text-align: right;
+    color: var(--text);
+    padding-right: 10px;
+    white-space: nowrap;
+  }
+  table.mat td {
+    min-width: 58px;
+    height: 32px;
+    text-align: center;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-weight: 600;
+    transition: transform 0.1s ease, box-shadow 0.1s ease;
+  }
+  table.mat td:hover { transform: scale(1.06); box-shadow: 0 0 0 2px var(--text); position: relative; z-index: 2; }
+  .masked-cell {
+    background: var(--masked-bg) !important;
+    color: var(--muted) !important;
+    font-size: 9.5px;
+    font-weight: 500 !important;
+    border: 1px dashed var(--border-strong);
   }
 
-  /* Engram table */
-  .engram-grid { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  /* Engram Dictionary Rows */
+  .engram-list { display: flex; flex-direction: column; gap: 8px; }
   .eng-row {
     display: grid;
-    grid-template-columns: 100px 180px 130px 1fr;
-    gap: 12px;
+    grid-template-columns: 115px 190px 115px 1fr;
+    gap: 14px;
     align-items: center;
-    background: var(--card);
-    padding: 8px 12px;
-    border-radius: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 10px;
     font-size: 12.5px;
   }
-  .gate-track { height: 14px; background: var(--bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-  .gate-fill { height: 100%; background: linear-gradient(90deg, #14b8a6, #10b981); border-radius: 999px; }
+  .gate-track { height: 10px; background: var(--surface-3); border-radius: 999px; overflow: hidden; }
+  .gate-fill { height: 100%; background: linear-gradient(90deg, #0d9488, #10b981); border-radius: 999px; }
 
-  /* MoE cards */
-  .moe-experts { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 10px; margin-top: 10px; }
+  /* MoE Bento Grid */
+  .moe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 10px; margin-top: 12px; }
   .exp-card {
-    background: var(--bg);
+    background: var(--surface-2);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
+    border-radius: 11px;
+    padding: 12px 10px;
     text-align: center;
-    opacity: 0.45;
+    opacity: 0.48;
+    transition: all 0.16s ease;
   }
-  .exp-card.shared { opacity: 1; border-color: var(--blue); background: var(--blue-soft); }
-  .exp-card.lit { opacity: 1; border-color: var(--amber); background: var(--amber-soft); box-shadow: 0 0 12px rgba(245, 158, 11, 0.25); }
-  .exp-title { font-size: 12px; font-weight: 700; }
-  .exp-val { font-family: "Menlo", monospace; font-size: 14px; font-weight: 700; margin-top: 4px; color: #fff; }
+  .exp-card.shared {
+    opacity: 1;
+    background: var(--blue-soft);
+    border-color: var(--blue-border);
+  }
+  .exp-card.lit {
+    opacity: 1;
+    background: var(--amber-soft);
+    border-color: var(--amber);
+    box-shadow: 0 4px 12px rgba(217, 119, 6, 0.14);
+  }
+  .exp-name { font-size: 11.5px; font-weight: 700; color: var(--text-2); }
+  .exp-status { font-family: "SF Mono", "Menlo", monospace; font-size: 14px; font-weight: 700; margin-top: 5px; color: var(--text); }
+  .exp-card.shared .exp-status { color: var(--blue); }
+  .exp-card.lit .exp-status { color: var(--amber); }
+  .exp-score { font-family: "SF Mono", "Menlo", monospace; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
 
-  /* Output probability bars */
-  .prob-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+  /* Output Probability Bars */
+  .prob-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
   .prob-row {
     display: grid;
-    grid-template-columns: 120px 1fr 75px 70px;
+    grid-template-columns: 32px 125px 1fr 68px 72px;
     gap: 10px;
     align-items: center;
-    font-family: "Menlo", monospace;
-    font-size: 13px;
+    font-family: "SF Mono", "Menlo", monospace;
+    font-size: 12.5px;
   }
-  .prob-bar-bg { height: 22px; background: var(--bg); border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
-  .prob-bar-fill { height: 100%; background: linear-gradient(90deg, var(--emerald), #34d399); border-radius: 6px; }
-  .prob-row.winner .prob-tok { color: var(--emerald); font-weight: 800; }
+  .prob-rank { color: var(--muted); font-size: 11px; text-align: right; }
+  .prob-tok { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prob-row.winner .prob-tok { color: var(--accent); font-weight: 800; }
+  .prob-track { height: 22px; background: var(--surface-3); border-radius: 7px; overflow: hidden; }
+  .prob-fill { height: 100%; background: linear-gradient(90deg, #059669, #10b981); border-radius: 7px; transition: width 0.25s ease; }
+  .prob-row:not(.winner) .prob-fill { background: linear-gradient(90deg, #94a3b8, #cbd5e1); opacity: 0.72; }
 
-  .sub-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
-  .stat-strip { display: flex; gap: 14px; flex-wrap: wrap; font-family: "Menlo", monospace; font-size: 11.5px; color: var(--muted); margin-top: 8px; }
-  .stat-pill { background: var(--bg); border: 1px solid var(--border); padding: 4px 9px; border-radius: 6px; }
+  .meta-strip { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .meta-pill {
+    font-family: "SF Mono", "Menlo", monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+  .selector-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  select.clean-select {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+  }
+  .tok-sel.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+    font-weight: 700;
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <span>🔬 Model X-Ray</span>
-    <span class="brand-pill">MiniDeepSeekFlash</span>
+    <div class="brand-mark" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+        <path d="M2 17l10 5 10-5"/>
+        <path d="M2 12l10 5 10-5"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <span class="brand-title">Model X-Ray</span>
+      <span class="brand-sub">MiniDeepSeekFlash Debugger</span>
+    </div>
   </div>
-  <div class="prompt-bar">
-    <input id="promptInput" type="text" value="Once upon a time, a little" placeholder="Type a short prompt (3–10 words)..." />
-    <select id="modeSelect" title="Model mode">
-      <option value="trained">Real Trained Era 4 (14.29M · 8L · d=384)</option>
-      <option value="glassbox">Ultra-Tiny Glass Box (2L · d=8 · All Numbers)</option>
-    </select>
-    <button class="primary" onclick="runTrace()">Trace Model</button>
-    <button class="purple" id="appendBtn" onclick="appendWinner()">+ Append Winner</button>
+
+  <div class="segmented" role="tablist" aria-label="Model mode">
+    <button class="seg-btn active" id="modeTrained" onclick="setMode('trained')">Trained Era 4 (14.3M)</button>
+    <button class="seg-btn" id="modeGlassbox" onclick="setMode('glassbox')">Glass Box (d=8)</button>
+  </div>
+
+  <div class="prompt-form">
+    <div class="prompt-wrap">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
+      </svg>
+      <input id="promptInput" type="text" value="Once upon a time, a little" placeholder="Enter a short prompt..." />
+    </div>
+    <button class="btn primary" onclick="runTrace()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Trace
+    </button>
+    <button class="btn secondary" onclick="appendWinner()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Append Winner
+    </button>
+    <button class="btn icon-only" id="themeBtn" onclick="toggleTheme()" title="Switch Light / Dark theme" aria-label="Toggle theme">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+      </svg>
+    </button>
   </div>
 </header>
 
-<div class="toolbar">
-  <div class="debug-controls">
-    <button onclick="goStep(0)" title="First step">⏮ Reset</button>
-    <button onclick="stepBy(-1)" title="Left Arrow">◀ Prev</button>
-    <button class="primary" onclick="stepBy(1)" title="Right Arrow">Step Next ▶</button>
-    <button id="playBtn" onclick="togglePlay()">▶ Auto-Play</button>
-    <span class="step-counter" id="stepCounter">Step 0 / 0</span>
+<div class="subbar">
+  <div class="debug-group">
+    <button class="btn" onclick="goStep(0)" title="Reset to Step 1">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+      Reset
+    </button>
+    <button class="btn" onclick="stepBy(-1)" title="Previous Step (Left Arrow)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+      Prev
+    </button>
+    <button class="btn primary" onclick="stepBy(1)" title="Next Step (Right Arrow)">
+      Step Next
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+    </button>
+    <button class="btn" id="playBtn" onclick="togglePlay()">Auto-Play</button>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:5%"></div></div>
+      <span class="step-label" id="stepCounter">1 / 1</span>
+    </div>
   </div>
   <div class="presets">
-    <span>Try:</span>
-    <button class="chip" onclick="setPrompt('Once upon a time, a little')">"Once upon a time, a little"</button>
-    <button class="chip" onclick="setPrompt('The curious fox saw a')">"The curious fox saw a"</button>
-    <button class="chip" onclick="setPrompt('The solar system consists of')">"The solar system consists of"</button>
+    <span class="presets-label">Examples:</span>
+    <button class="btn chip" onclick="setPrompt('Once upon a time, a little')">Once upon a time, a little</button>
+    <button class="btn chip" onclick="setPrompt('The curious fox saw a')">The curious fox saw a</button>
+    <button class="btn chip" onclick="setPrompt('The solar system consists of')">The solar system consists of</button>
   </div>
 </div>
 
 <main>
   <aside>
-    <div class="aside-title">
-      <span>Execution Call Stack</span>
+    <div class="aside-header">
+      <span>Execution Stack</span>
       <span id="stackMeta"></span>
     </div>
-    <div class="callstack" id="callstack"></div>
+    <div class="stack-list" id="callstack"></div>
   </aside>
-  <section class="inspector" id="inspector">
-    <div class="card">Loading Model X-Ray...</div>
-  </section>
+  <div style="flex:1;overflow-y:auto;">
+    <section class="inspector" id="inspector">
+      <div class="card">Loading Model X-Ray...</div>
+    </section>
+  </div>
 </main>
 
 <script>
 let TRACE = null;
 let CUR = 0;
+let MODE = "trained";
 let TIMER = null;
-let SELECTED_HEAD = -1; // -1 = average across heads
-let SELECTED_TOKEN_POS = -1; // -1 = last token
+let SELECTED_HEAD = -1;
+let SELECTED_TOKEN_POS = -1;
 
-const BADGE_COLORS = {
-  INPUT: "#3b82f6",
-  EMBED: "#a855f7",
-  ENCODER: "#3b82f6",
-  DECODER: "#10b981",
-  ENGRAM: "#14b8a6",
-  MOE: "#f59e0b",
-  OUTPUT: "#a855f7"
+const DOT_COLORS = {
+  INPUT: "#2563eb",
+  EMBED: "#7c3aed",
+  ENCODER: "#2563eb",
+  DECODER: "#059669",
+  ENGRAM: "#0d9488",
+  MOE: "#d97706",
+  OUTPUT: "#7c3aed"
 };
+
+function setMode(m) {
+  MODE = m;
+  document.getElementById("modeTrained").classList.toggle("active", m === "trained");
+  document.getElementById("modeGlassbox").classList.toggle("active", m === "glassbox");
+  runTrace();
+}
+
+function toggleTheme() {
+  const root = document.documentElement;
+  const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+  root.setAttribute("data-theme", next);
+  renderAll();
+}
 
 function setPrompt(p) {
   document.getElementById("promptInput").value = p;
@@ -398,15 +702,14 @@ function setPrompt(p) {
 async function runTrace(keepStep = false) {
   stopPlay();
   const prompt = document.getElementById("promptInput").value;
-  const mode = document.getElementById("modeSelect").value;
   const res = await fetch("/api/trace", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, mode })
+    body: JSON.stringify({ prompt, mode: MODE })
   });
   const data = await res.json();
   if (data.error) {
-    document.getElementById("inspector").innerHTML = `<div class="card">Error: ${data.error}</div>`;
+    document.getElementById("inspector").innerHTML = `<div class="card">Error: ${esc(data.error)}</div>`;
     return;
   }
   TRACE = data;
@@ -434,7 +737,7 @@ function stepBy(d) { goStep(CUR + d); }
 
 function togglePlay() {
   if (TIMER) { stopPlay(); return; }
-  document.getElementById("playBtn").textContent = "⏸ Pause";
+  document.getElementById("playBtn").textContent = "Pause";
   TIMER = setInterval(() => {
     if (!TRACE || CUR >= TRACE.steps.length - 1) { stopPlay(); return; }
     CUR += 1;
@@ -443,22 +746,30 @@ function togglePlay() {
 }
 function stopPlay() {
   if (TIMER) { clearInterval(TIMER); TIMER = null; }
-  document.getElementById("playBtn").textContent = "▶ Auto-Play";
+  document.getElementById("playBtn").textContent = "Auto-Play";
 }
 
-function valColor(v, maxAbs) {
+function isDark() { return document.documentElement.getAttribute("data-theme") === "dark"; }
+
+function valCellStyle(v, maxAbs) {
   const norm = Math.max(-1, Math.min(1, v / Math.max(maxAbs, 1e-4)));
-  if (norm >= 0) {
-    const a = 0.12 + 0.72 * norm;
-    return `rgba(16, 185, 129, ${a.toFixed(2)})`;
-  }
-  const a = 0.12 + 0.72 * (-norm);
-  return `rgba(244, 63, 94, ${a.toFixed(2)})`;
+  const mag = Math.abs(norm);
+  const dark = isDark();
+  const alpha = dark ? (0.14 + 0.66 * mag) : (0.10 + 0.72 * mag);
+  const bg = norm >= 0
+    ? `rgba(16, 185, 129, ${alpha.toFixed(2)})`
+    : `rgba(225, 29, 72, ${alpha.toFixed(2)})`;
+  const fg = (!dark && mag < 0.52) ? "#0f172a" : "#ffffff";
+  return `background:${bg};color:${fg}`;
 }
 
-function attnColor(p) {
-  const a = 0.08 + 0.85 * Math.min(1, Math.max(0, p));
-  return `rgba(59, 130, 246, ${a.toFixed(2)})`;
+function attnCellStyle(p) {
+  const dark = isDark();
+  const v = Math.min(1, Math.max(0, p));
+  const alpha = dark ? (0.12 + 0.80 * v) : (0.07 + 0.85 * v);
+  const bg = `rgba(37, 99, 235, ${alpha.toFixed(2)})`;
+  const fg = (!dark && v < 0.45) ? "#0f172a" : "#ffffff";
+  return `background:${bg};color:${fg}`;
 }
 
 function esc(s) {
@@ -467,30 +778,34 @@ function esc(s) {
 
 function renderMatrixCard(tensor, titleText) {
   const maxAbs = tensor.abs_max || 1.0;
+  const dimNote = tensor.truncated
+    ? `First ${tensor.shown_dims} of ${tensor.total_dims} dimensions`
+    : `All ${tensor.total_dims} dimensions shown`;
+
   let html = `<div class="card">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-      <strong>${titleText}</strong>
-      <span class="shape-tag">Shape: [${tensor.shape.join(", ")}]${tensor.truncated ? ` (showing first ${tensor.shown_dims} of ${tensor.total_dims} dims)` : " (ALL dimensions shown!)"}</span>
+    <div class="card-head">
+      <span class="card-title">${titleText}</span>
+      <span class="shape-pill">[${tensor.shape.join(", ")}] · ${dimNote}</span>
     </div>
-    <div class="stat-strip">
-      <span class="stat-pill">min: ${tensor.min}</span>
-      <span class="stat-pill">max: ${tensor.max}</span>
-      <span class="stat-pill">mean: ${tensor.mean}</span>
-      <span class="stat-pill">std: ${tensor.std}</span>
-      <span class="stat-pill" style="color:#6ee7b7">green = positive</span>
-      <span class="stat-pill" style="color:#fda4af">red = negative</span>
+    <div class="meta-strip">
+      <span class="meta-pill">min ${tensor.min}</span>
+      <span class="meta-pill">max ${tensor.max}</span>
+      <span class="meta-pill">mean ${tensor.mean}</span>
+      <span class="meta-pill">std ${tensor.std}</span>
+      <span class="meta-pill" style="color:var(--accent);border-color:var(--accent-border)">teal = positive</span>
+      <span class="meta-pill" style="color:#e11d48;border-color:rgba(225,29,72,0.3)">rose = negative</span>
     </div>
     <div class="matrix-wrap"><table class="mat"><thead><tr><th>Token</th>`;
   for (const c of tensor.cols) html += `<th>${c}</th>`;
-  if (tensor.delta_l2 && tensor.delta_l2.length) html += `<th>Δ Change</th>`;
+  if (tensor.delta_l2 && tensor.delta_l2.length) html += `<th>‖Δ‖</th>`;
   html += `</tr></thead><tbody>`;
   tensor.values.forEach((row, r) => {
     html += `<tr><th class="row-h">${esc(tensor.rows[r])}</th>`;
     row.forEach((v, c) => {
-      html += `<td style="background:${valColor(v, maxAbs)};color:#f8fafc" title="${esc(tensor.rows[r])} · dim ${c} = ${v}">${v >= 0 ? "+" : ""}${v.toFixed(2)}</td>`;
+      html += `<td style="${valCellStyle(v, maxAbs)}" title="${esc(tensor.rows[r])} · dim ${c} = ${v}">${v >= 0 ? "+" : ""}${v.toFixed(2)}</td>`;
     });
     if (tensor.delta_l2 && tensor.delta_l2.length) {
-      html += `<td style="background:rgba(168,85,247,0.18);color:#e9d5ff">‖Δ‖ ${tensor.delta_l2[r].toFixed(2)}</td>`;
+      html += `<td style="background:var(--purple-soft);color:var(--purple);border:1px solid var(--purple-border)">${tensor.delta_l2[r].toFixed(2)}</td>`;
     }
     html += `</tr>`;
   });
@@ -500,24 +815,31 @@ function renderMatrixCard(tensor, titleText) {
 
 function renderStepSpecific(st) {
   if (st.kind === "tokenize") {
-    let chips = st.tokens.map(t => `
+    const chips = st.tokens.map(t => `
       <div class="tok-chip">
         <div class="tok-word">${esc(t.display)}</div>
-        <div class="tok-meta">ID: ${t.id} · pos ${t.pos}</div>
-        <div class="tok-meta">${t.utf8_bytes} B</div>
+        <div class="tok-id">ID #${t.id}</div>
+        <div class="tok-sub">pos ${t.pos} · ${t.utf8_bytes} B</div>
       </div>`).join("");
-    return `<div class="card"><strong>Tokenized Sequence (${st.tokens.length} pieces)</strong><div class="token-row">${chips}</div></div>`;
+    return `<div class="card">
+      <div class="card-head">
+        <span class="card-title">Tokenized Sequence</span>
+        <span class="shape-pill">${st.tokens.length} pieces</span>
+      </div>
+      <div class="token-grid">${chips}</div>
+    </div>`;
   }
 
   if (st.kind === "attention") {
     const a = st.attention;
     const mat = SELECTED_HEAD === -1 ? a.avg_matrix : a.head_matrices[SELECTED_HEAD];
     const T = a.tokens.length;
-    let headOpts = `<option value="-1" ${SELECTED_HEAD === -1 ? "selected" : ""}>Average of all ${a.n_q_heads} heads</option>`;
+    let headOpts = `<option value="-1" ${SELECTED_HEAD === -1 ? "selected" : ""}>All ${a.n_q_heads} heads (average)</option>`;
     for (let h = 0; h < a.n_q_heads; h++) {
       headOpts += `<option value="${h}" ${SELECTED_HEAD === h ? "selected" : ""}>Head ${h}</option>`;
     }
-    let tbl = `<table class="mat"><thead><tr><th>Query ↓ / Key →</th>`;
+
+    let tbl = `<table class="mat"><thead><tr><th>Word ↓ looks at →</th>`;
     a.tokens.forEach((tk, j) => tbl += `<th>${j}:${esc(tk)}</th>`);
     tbl += `</tr></thead><tbody>`;
     for (let i = 0; i < T; i++) {
@@ -526,113 +848,114 @@ function renderStepSpecific(st) {
         const isFuture = j > i;
         const outsideSwa = a.window_size && (j <= i - a.window_size);
         if (isFuture) {
-          tbl += `<td class="blocked-cell" title="Causal mask blocks peeking at future word">BLOCKED</td>`;
+          tbl += `<td class="masked-cell" title="Causal mask prevents peeking at future words">masked</td>`;
         } else if (outsideSwa) {
-          tbl += `<td class="blocked-cell" title="Outside sliding window W=${a.window_size}">WINDOW</td>`;
+          tbl += `<td class="masked-cell" title="Outside sliding window (W=${a.window_size})">window</td>`;
         } else {
           const w = mat[i][j];
-          tbl += `<td style="background:${attnColor(w)};color:#fff" title="${esc(a.tokens[i])} attends ${(w*100).toFixed(1)}% to ${esc(a.tokens[j])}">${(w*100).toFixed(0)}%</td>`;
+          tbl += `<td style="${attnCellStyle(w)}" title="${esc(a.tokens[i])} attends ${(w*100).toFixed(1)}% to ${esc(a.tokens[j])}">${(w*100).toFixed(0)}%</td>`;
         }
       }
       tbl += `</tr>`;
     }
     tbl += `</tbody></table>`;
 
-    const kvNote = a.mode === "reuse"
-      ? `<span class="stat-pill" style="color:#6ee7b7;border-color:#10b981">KV Cache: 0 B (Reuses Layer ${a.reuse_source}!)</span>`
-      : `<span class="stat-pill">KV Cache this layer: ${a.kv_bytes_bf16.toLocaleString()} B (BF16)</span>`;
+    const kvBadge = a.mode === "reuse"
+      ? `<span class="meta-pill" style="color:var(--accent);border-color:var(--accent-border);background:var(--accent-soft)">KV Memory: 0 B (Reuses Layer ${a.reuse_source})</span>`
+      : `<span class="meta-pill">KV Memory this layer: ${a.kv_bytes_bf16.toLocaleString()} B</span>`;
 
     return `<div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <strong>Causal Attention Map — Which Earlier Words Does Each Word Look At?</strong>
-        <div class="sub-controls" style="margin:0">
-          ${kvNote}
-          <select onchange="SELECTED_HEAD=parseInt(this.value);renderAll();">${headOpts}</select>
+      <div class="card-head">
+        <span class="card-title">Causal Attention Map</span>
+        <div class="selector-row">
+          ${kvBadge}
+          <select class="clean-select" onchange="SELECTED_HEAD=parseInt(this.value);renderAll();">${headOpts}</select>
         </div>
       </div>
       <div class="matrix-wrap">${tbl}</div>
-    </div>` + renderMatrixCard(st.tensor, "Output Hidden State After Attention + Residual");
+    </div>` + renderMatrixCard(st.tensor, "Hidden State After Attention + Residual");
   }
 
   if (st.kind === "engram") {
     const e = st.engram;
     const rows = e.rows.map(r => `
       <div class="eng-row">
-        <strong style="font-family:Menlo,monospace">${r.pos}:${esc(r.token)}</strong>
-        <span style="font-family:Menlo,monospace;color:#cbd5e1">${esc(r.bigram)}</span>
-        <span style="font-family:Menlo,monospace;color:#5eead4">slot #${r.bi_slot}</span>
-        <div style="display:flex;align-items:center;gap:10px">
+        <strong style="font-family:'SF Mono',Menlo,monospace">${r.pos}:${esc(r.token)}</strong>
+        <span style="font-family:'SF Mono',Menlo,monospace;color:var(--text-2)">${esc(r.bigram)}</span>
+        <span class="meta-pill" style="text-align:center;color:var(--teal);border-color:var(--teal-border)">slot #${r.bi_slot}</span>
+        <div style="display:flex;align-items:center;gap:12px">
           <div class="gate-track" style="flex:1"><div class="gate-fill" style="width:${(r.gate*100).toFixed(1)}%"></div></div>
-          <span style="font-family:Menlo,monospace;width:62px;text-align:right">α = ${r.gate.toFixed(2)}</span>
+          <span style="font-family:'SF Mono',Menlo,monospace;font-weight:700;width:62px;text-align:right;color:var(--teal)">α = ${r.gate.toFixed(2)}</span>
         </div>
       </div>`).join("");
     return `<div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <strong>O(1) N-Gram Dictionary Lookup & Context Gate (Mean α = ${e.mean_gate.toFixed(2)})</strong>
-        <span class="shape-tag">Table Size: ${e.table_size.toLocaleString()} slots × 4 hash heads</span>
+      <div class="card-head">
+        <span class="card-title">N-Gram Dictionary Lookup & Context Gate</span>
+        <span class="meta-pill">Mean gate α = ${e.mean_gate.toFixed(2)} · ${e.table_size.toLocaleString()} slots × 4 heads</span>
       </div>
-      <div class="engram-grid">${rows}</div>
-    </div>` + renderMatrixCard(st.tensor, "Output Hidden State After Mixing Engram Memory");
+      <div class="engram-list">${rows}</div>
+    </div>` + renderMatrixCard(st.tensor, "Hidden State After Mixing Dictionary Memory");
   }
 
   if (st.kind === "moe") {
     const m = st.moe;
     const tokPos = Math.min(SELECTED_TOKEN_POS, m.routing.length - 1);
     const curTok = m.routing[tokPos];
-    let tokBtns = m.routing.map(r =>
-      `<button class="chip" style="${r.pos === tokPos ? "border-color:#f59e0b;color:#fcd34d;background:rgba(245,158,11,0.15)" : ""}" onclick="SELECTED_TOKEN_POS=${r.pos};renderAll();">${r.pos}:${esc(r.token)}</button>`
+    const tokBtns = m.routing.map(r =>
+      `<button class="btn chip tok-sel ${r.pos === tokPos ? "active" : ""}" onclick="SELECTED_TOKEN_POS=${r.pos};renderAll();">${r.pos}:${esc(r.token)}</button>`
     ).join("");
 
     let cards = `<div class="exp-card shared">
-      <div class="exp-title">Generalist (Shared)</div>
-      <div class="exp-val">ALWAYS ON</div>
-      <div class="tok-meta">width ${m.d_expert}</div>
+      <div class="exp-name">Generalist (Shared)</div>
+      <div class="exp-status">Always Active</div>
+      <div class="exp-score">width ${m.d_expert}</div>
     </div>`;
     for (let e = 0; e < m.n_routed; e++) {
       const slot = curTok.chosen.indexOf(e);
       const isLit = slot !== -1;
-      const weightText = isLit ? `${(curTok.weights[slot] * 100).toFixed(0)}% weight` : "sleeping";
+      const statusText = isLit ? `${(curTok.weights[slot] * 100).toFixed(0)}% weight` : "Idle";
       cards += `<div class="exp-card ${isLit ? "lit" : ""}">
-        <div class="exp-title">Specialist #${e}</div>
-        <div class="exp-val">${weightText}</div>
-        <div class="tok-meta">score ${curTok.all_scores[e].toFixed(2)}</div>
+        <div class="exp-name">Specialist #${e}</div>
+        <div class="exp-status">${statusText}</div>
+        <div class="exp-score">affinity ${curTok.all_scores[e].toFixed(2)}</div>
       </div>`;
     }
 
     return `<div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <strong>Specialist Activation for Selected Token: <span style="color:#fcd34d;font-family:Menlo,monospace">${esc(curTok.token)}</span></strong>
-        <span class="shape-tag">Active: 1 Shared + Top-${m.top_k} of ${m.n_routed} Routed</span>
+      <div class="card-head">
+        <span class="card-title">Specialist Routing for “${esc(curTok.token)}”</span>
+        <span class="shape-pill">1 Shared + Top-${m.top_k} of ${m.n_routed} Routed</span>
       </div>
-      <div class="sub-controls"><span>Inspect token:</span> ${tokBtns}</div>
-      <div class="moe-experts">${cards}</div>
-    </div>` + renderMatrixCard(st.tensor, "Output Hidden State After Specialists + Residual");
+      <div class="selector-row"><span>Inspect word:</span> ${tokBtns}</div>
+      <div class="moe-grid">${cards}</div>
+    </div>` + renderMatrixCard(st.tensor, "Hidden State After Specialists + Residual");
   }
 
   if (st.kind === "output") {
     const o = st.output;
     const tokPos = Math.min(SELECTED_TOKEN_POS, o.tokens.length - 1);
     const cands = o.per_position_top10[tokPos];
-    let tokBtns = o.tokens.map((tk, i) =>
-      `<button class="chip" style="${i === tokPos ? "border-color:#10b981;color:#6ee7b7;background:rgba(16,185,129,0.15)" : ""}" onclick="SELECTED_TOKEN_POS=${i};renderAll();">${i}:${esc(tk)}</button>`
+    const tokBtns = o.tokens.map((tk, i) =>
+      `<button class="btn chip tok-sel ${i === tokPos ? "active" : ""}" onclick="SELECTED_TOKEN_POS=${i};renderAll();">${i}:${esc(tk)}</button>`
     ).join("");
 
     const bars = cands.map((c, idx) => `
       <div class="prob-row ${idx === 0 ? "winner" : ""}">
-        <span class="prob-tok">${idx === 0 ? "★ " : ""}${esc(c.display)}</span>
-        <div class="prob-bar-bg"><div class="prob-bar-fill" style="width:${Math.max(2, c.prob * 100).toFixed(1)}%"></div></div>
+        <span class="prob-rank">#${idx + 1}</span>
+        <span class="prob-tok">${esc(c.display)}</span>
+        <div class="prob-track"><div class="prob-fill" style="width:${Math.max(2, c.prob * 100).toFixed(1)}%"></div></div>
         <span style="text-align:right;font-weight:700">${(c.prob * 100).toFixed(1)}%</span>
-        <span style="text-align:right;color:#94a3b8">z=${c.logit}</span>
+        <span style="text-align:right;color:var(--muted)">z=${c.logit}</span>
       </div>`).join("");
 
     return `<div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <strong>Top-10 Next-Word Predictions After Token <span style="color:#6ee7b7;font-family:Menlo,monospace">"${esc(o.tokens[tokPos])}"</span></strong>
-        <button class="purple" onclick="appendWinner()">+ Append "${esc(o.winner.display)}" &amp; Run Next Step</button>
+      <div class="card-head">
+        <span class="card-title">Top-10 Next-Word Predictions After “${esc(o.tokens[tokPos])}”</span>
+        <button class="btn primary" onclick="appendWinner()">Append “${esc(o.winner.display)}” &amp; Continue</button>
       </div>
-      <div class="sub-controls"><span>Predict after position:</span> ${tokBtns}</div>
+      <div class="selector-row"><span>Predict after:</span> ${tokBtns}</div>
       <div class="prob-list">${bars}</div>
-    </div>` + renderMatrixCard(st.tensor, "Final Normalized Hidden Vector Before Vocabulary Projection");
+    </div>` + renderMatrixCard(st.tensor, "Final Normalized Vector Before Vocabulary Projection");
   }
 
   if (st.tensor) return renderMatrixCard(st.tensor, "Live Tensor Values");
@@ -642,34 +965,40 @@ function renderStepSpecific(st) {
 function renderAll() {
   if (!TRACE) return;
   const st = TRACE.steps[CUR];
-  document.getElementById("stepCounter").textContent = `Step ${CUR + 1} / ${TRACE.num_steps}`;
+  document.getElementById("stepCounter").textContent = `${CUR + 1} / ${TRACE.num_steps}`;
+  const pct = ((CUR + 1) / Math.max(TRACE.num_steps, 1)) * 100;
+  document.getElementById("progressFill").style.width = `${pct.toFixed(1)}%`;
   document.getElementById("stackMeta").textContent = TRACE.mode === "glassbox" ? "d=8 · 2L" : "d=384 · 8L";
 
-  // Render Call Stack
   const cs = document.getElementById("callstack");
   cs.innerHTML = TRACE.steps.map((s, idx) => `
     <div class="stack-item ${idx === CUR ? "active" : ""}" onclick="goStep(${idx})">
       <div class="stack-left">
-        <span class="dot" style="background:${BADGE_COLORS[s.badge] || '#94a3b8'}"></span>
+        <span class="dot" style="background:${DOT_COLORS[s.badge] || '#64748b'}"></span>
         <span class="stack-name">${esc(s.short_name)}</span>
       </div>
-      <span class="shape-tag">${esc(s.output_shape.split(" ")[0])}</span>
+      <span class="shape-pill">${esc(s.output_shape.split(" ")[0])}</span>
     </div>`).join("");
   const activeEl = cs.children[CUR];
   if (activeEl) activeEl.scrollIntoView({ block: "nearest" });
 
-  // Render Main X-Ray Inspector
   document.getElementById("inspector").innerHTML = `
     <div class="card">
-      <div class="step-header">
+      <div class="hero-header">
         <span class="badge badge-${st.badge}">${st.badge}</span>
-        <h2>${esc(st.title)}</h2>
+        <h1 class="step-title">${esc(st.title)}</h1>
       </div>
       <p class="explanation">${esc(st.explanation)}</p>
-      <div class="pipeline" style="margin-top:14px">
-        <span class="pipe-box">IN: ${esc(st.input_shape)}</span>
-        <span class="pipe-op">${esc(st.formula)}</span>
-        <span class="pipe-box out">OUT: ${esc(st.output_shape)}</span>
+      <div class="pipeline">
+        <div class="shape-node">
+          <span class="shape-node-lbl">Input Tensor</span>
+          <span class="shape-node-val">${esc(st.input_shape)}</span>
+        </div>
+        <div class="pipe-formula">${esc(st.formula)}</div>
+        <div class="shape-node out">
+          <span class="shape-node-lbl">Output Tensor</span>
+          <span class="shape-node-val">${esc(st.output_shape)}</span>
+        </div>
       </div>
     </div>
     ${renderStepSpecific(st)}
@@ -687,10 +1016,8 @@ document.addEventListener("keydown", (e) => {
 
 window.onload = async () => {
   const st = await (await fetch("/api/status")).json();
-  if (!st.has_trained) {
-    document.getElementById("modeSelect").value = "glassbox";
-  }
-  runTrace();
+  if (!st.has_trained) setMode("glassbox");
+  else runTrace();
 };
 </script>
 </body>

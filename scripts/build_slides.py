@@ -226,31 +226,6 @@ def add_chrome(
     # Subtle header divider
     add_rect(slide, 0.6, 1.43, 12.133, 0.015, C_BORDER)
 
-    # Footer
-    add_rect(slide, 0.6, 7.08, 12.133, 0.012, C_BORDER)
-    add_textbox(
-        slide,
-        0.6,
-        7.12,
-        9.5,
-        0.28,
-        "From GPT-2 to Agentic LLMs (2019–2026)  ·  AI201 Final Project  ·  MacBook Pro M4 (16 GB)",
-        font_size=9.5,
-        color=C_MUTED,
-    )
-    add_textbox(
-        slide,
-        11.2,
-        7.12,
-        1.533,
-        0.28,
-        f"{slide_num} / {TOTAL_SLIDES}",
-        font_size=9.5,
-        bold=True,
-        color=C_MUTED,
-        align=PP_ALIGN.RIGHT,
-    )
-
 
 def set_notes(slide, text: str) -> None:
     slide.notes_slide.notes_text_frame.text = text.strip()
@@ -396,7 +371,7 @@ def build_deck() -> None:
 
     add_textbox(
         s1, 0.8, 6.25, 11.7, 0.65,
-        "Enes Onaran   ·   Trained end-to-end from scratch on a MacBook Pro M4 (16 GB, PyTorch MPS bfloat16)\n"
+        "Enes Onaran   ·   Trained end-to-end from scratch on a MacBook M4 (16 GB, PyTorch MPS bfloat16)\n"
         "Code & Reproducible Benchmarks: github.com/quesentia/tiny-llm-history",
         font_size=12.5, color=C_LIGHT_TEXT,
     )
@@ -404,7 +379,7 @@ def build_deck() -> None:
         s1,
         "Welcome! Inspired by the prompt to build a minimalistic, laptop-trainable version of DeepSeek-V4.1-Flash-1017 "
         "and its dataset, I reconstructed 7 years of open-source LLM history in one controlled laboratory on a single "
-        "MacBook Pro M4—matching all 4 architectural eras on ~14.2M active parameters, then applying R1-style SFT and "
+        "MacBook M4—matching all 4 architectural eras on ~14.2M active parameters, then applying R1-style SFT and "
         "GRPO post-training without changing a single layer.",
     )
 
